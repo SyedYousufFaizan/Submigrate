@@ -9,13 +9,20 @@ afterEach(() => {
   setup = undefined;
 });
 
-test("the splash screen renders its title and quit hint", async () => {
+test("the start screen renders its title, the no-run hint and the quit hint", async () => {
   setup = await testRender(<App version="9.9.9" onQuit={() => {}} />, { width: 80, height: 24 });
   await setup.renderOnce();
   const frame = setup.captureCharFrame();
   expect(frame).toContain("SubMigrate");
   expect(frame).toContain("v9.9.9");
+  expect(frame).toContain("no run selected; use submigrate tui <runId> --replay");
   expect(frame).toContain("press q to quit");
+});
+
+test("the start screen can show a different message", async () => {
+  setup = await testRender(<App version="1" message="no runs found in runs/" onQuit={() => {}} />, { width: 80, height: 24 });
+  await setup.renderOnce();
+  expect(setup.captureCharFrame()).toContain("no runs found in runs/");
 });
 
 // One renderer per key: an Escape followed at once by another key is read as Alt+key, as in a real terminal.
