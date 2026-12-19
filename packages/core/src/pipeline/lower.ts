@@ -231,6 +231,11 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
     const onTool: ToolHandler = async (name, input) => {
       const isOracle = name === "query_global_oracle";
       if (isOracle) await setStatus(c, "oracle");
+      else if (name === "read_file" || name === "list_files") {
+        // a heartbeat: worker turns can take minutes, so show what each worker is looking at
+        const arg = input && typeof input === "object" ? ((input as { path?: unknown; dir?: unknown }).path ?? (input as { dir?: unknown }).dir) : undefined;
+        say(c.mod.id + " · " + (name === "read_file" ? "reads " : "lists ") + (typeof arg === "string" ? arg : "?"));
+      }
       try {
         return await toolbox.onTool(name, input);
       } finally {
