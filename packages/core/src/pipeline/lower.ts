@@ -233,7 +233,15 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       const parsed = parseFileBlocks(res.text);
       const mine = parsed.files.filter((f) => normRel(f.path) === target);
       for (const f of parsed.files) if (normRel(f.path) !== target) say(c.mod.id + ": ignored FILE block " + f.path + " (only " + target + " may be written)", "warn");
-      const last = mine[mine.length - 1];
+      let last: { content: string } | undefined = mine[mine.length - 1];
+      if (!last && parsed.files.length === 0) {
+        // Low effort sometimes answers with a plain code fence instead of FILE markers: accept the single largest fence.
+        const fenced = largestFence(res.text);
+        if (fenced) {
+          say(c.mod.id + ": no FILE markers in Savant's answer; using its code block as " + target);
+          last = { content: fenced };
+        }
+      }
       if (!last || last.content.trim() === "") {
         say(c.mod.id + ": Savant returned no FILE block for " + target, "warn");
       } else {
@@ -533,6 +541,17 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
   await run.setStage("lower", "done");
   const green = summary.total > 0 && summary.passed === summary.total && !stoppedReason;
   return { summary, status: green ? "green" : "partial", ...(stoppedReason ? { stoppedReason } : {}) };
+}
+
+/** The biggest ```fenced``` block in a model answer (content only), or undefined. */
+export function largestFence(text: string): string | undefined {
+  let best: string | undefined;
+  const re = /^(`{3,})[^\n`]*\n([\s\S]*?)^\1[ \t]*$/gm;
+  for (const m of text.matchAll(re)) {
+    const body = m[2]!;
+    if (body.trim() !== "" && (best === undefined || body.length > best.length)) best = body;
+  }
+  return best;
 }
 
 /** Modules from earlier waves whose tests now pass (or no longer pass) get their status updated. */
