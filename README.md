@@ -1,0 +1,58 @@
+# SubMigrate
+
+SubMigrate moves a codebase from one programming language to another. It uses **SubQ Savant 1.4** (4M-token context) as a "global oracle": the whole project goes into one cached prompt, meaning its tests, source, full git history and the target language's reference docs. Cheaper coder workers then write the new code module by module and ask Savant whenever they need the big picture.
+
+It is built CLI-first in TypeScript (Bun). The web Studio is a view over the same run folders, and a desktop app is planned from the same codebase.
+
+## Pipeline
+
+| Stage | What happens | Status |
+|---|---|---|
+| 0 PACK | Bundle tests, source, `git log -p` and target-language reference into one prompt prefix. The prefix is byte-identical between runs, so it caches. | ✅ working |
+| 1 LIFT | Savant reads everything once and writes a feature IR (modules, dependencies, behaviour contracts) plus test vectors | ✅ code done, first real run in progress |
+| 2 RED | Stubs plus native tests in the target language. The project compiles with 0/N tests passing | ✅ code done, not yet run for real |
+| 3 LOWER | Parallel workers per dependency wave, asking Savant through a `query_global_oracle` tool, with self-heal | 🟡 oracle, worker tools and work orders done; orchestrator not done |
+| 4 VERIFY | Run source and target oracles on the same vectors and compare them | ⬜ not started |
+
+## Real numbers so far (nothing faked)
+
+**Pack: jmespath.py → Go** (`submigrate pack https://github.com/jmespath/jmespath.py --to go`)
+
+| Section | Files | Est. tokens |
+|---|---|---|
+| Tests | 25 | 47,045 |
+| Source | 37 | 30,317 |
+| Git history | all 477 commits | 474,020 |
+| Go reference (stdlib source + language spec + idiom sheet) | 351 | 1,026,229 |
+| **Total** | | **1,577,651** (5.42 MiB) |
+
+Two packs run at the same time give the same cache key and the same SHA-256 hash, so the prefix is deterministic.
+
+**SubQ API check** (`submigrate ping --probe`): streaming usage works, cached and reasoning token fields are confirmed, and tool calling works. Details are in [`docs/API_NOTES.md`](docs/API_NOTES.md).
+
+## Quickstart
+
+```bash
+bun install
+echo 'SUBQ_API_KEY=...' > .env           # optional: ANTHROPIC_API_KEY for Claude workers
+bun run submigrate toolchains            # what compilers you have
+bun run submigrate ping --probe          # check the API key
+bun run submigrate pack https://github.com/jmespath/jmespath.py --to go
+bun run submigrate lift <runId>
+bun run submigrate red <runId>
+bun run studio:build && bun run submigrate studio --runs-dir fixtures --run demo-run
+```
+
+The Studio's `demo-run` is **sample data marked FIXTURE**, used to build the UI. It is not a real result.
+
+## Repo layout
+
+- `packages/schemas`: shared zod types, event types and the view reducer
+- `packages/core`: config, safe process runner, packer, Savant and worker clients, toolchain presets and test parsers, pipeline stages
+- `apps/cli`: the `submigrate` command
+- `apps/server`, `apps/studio`: local web server (SSE) and React Studio
+- `docs/SPEC.md`, `docs/PLAN.md`, `docs/DECISIONS.md`: what we're building, the milestone plan, and every deviation from the spec
+
+## Tests
+
+`bun run typecheck && bun test` gives 216 passing tests. They use real captured Go and Cargo output for the test parsers, and fake HTTP for the model clients.
