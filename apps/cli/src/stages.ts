@@ -3,8 +3,8 @@ import { spawn } from "node:child_process";
 import type { Run } from "@submigrate/core/run";
 import { STAGES, type RunState, type StageName } from "@submigrate/schemas";
 
-/** Stages that exist so far (M3). verify comes later. */
-export const IMPLEMENTED: readonly StageName[] = ["pack", "lift", "red", "lower"];
+/** Every stage is implemented (M4). */
+export const IMPLEMENTED: readonly StageName[] = ["pack", "lift", "red", "lower", "verify"];
 
 export interface PlanOpts {
   from?: StageName;
@@ -15,7 +15,6 @@ export interface PlanOpts {
 /**
  * Ordered list of stages to run. Done stages are skipped unless `force`.
  * Once one stage has to run, every later stage in range runs too (its input changed).
- * Stages after lower are not implemented yet, so the range stops at lower.
  */
 export function planStages(state: Pick<RunState, "stages">, o: PlanOpts = {}): StageName[] {
   const last = IMPLEMENTED.length - 1;
@@ -39,6 +38,10 @@ export interface StageRunOpts extends PlanOpts {
   finish?: boolean;
   /** lower: parallel workers per wave (default from config). */
   concurrency?: number;
+  /** verify: errors match even when their categories differ. */
+  looseErrors?: boolean;
+  /** verify: ask Savant for new oracle programs. */
+  regenerateOracles?: boolean;
   /** Where plain messages go. Default console.log. */
   log?: (line: string) => void;
 }
@@ -90,6 +93,16 @@ async function runOne(run: Run, stage: StageName, o: StageRunOpts): Promise<"gre
       (o.log ?? console.log)("lower finished: " + s.passed + "/" + s.total + " tests passing" + (res.stoppedReason ? " (stopped early: " + res.stoppedReason + ")" : ""));
       return res.status;
     }
+    case "verify": {
+      const { verify } = await import("@submigrate/core/pipeline/verify");
+      const res = await verify(run, { ...fetchOpt, ...(o.looseErrors ? { looseErrors: true } : {}), ...(o.regenerateOracles ? { regenerateOracles: true } : {}) });
+      const r = res.report;
+      (o.log ?? console.log)(
+        "verify finished: " + r.matched + "/" + r.vectors + " vectors match (" + r.parityPct + "%) · " + r.pair + " · source " + r.timing.sourceMs.toFixed(1) +
+          " ms vs target " + r.timing.targetMs.toFixed(1) + " ms (in-process, " + r.timing.iterations + " iterations) · " + r.timing.speedupX + "× ",
+      );
+      return res.status;
+    }
     default:
       throw new Error(stage + " is not implemented yet");
   }
@@ -112,7 +125,6 @@ export async function runStages(run: Run, o: StageRunOpts = {}): Promise<StageRu
     return r;
   };
 
-  if (o.to === "verify" || o.from === "verify") log("verify is not implemented yet");
 
   // Reset what is about to be redone (and, with --force, everything downstream) so the stage functions start clean.
   const firstIdx = plan[0] ? STAGES.indexOf(plan[0]) : STAGES.length;

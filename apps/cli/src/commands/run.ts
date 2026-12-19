@@ -105,7 +105,7 @@ async function wizard(have: { input?: string; to?: string; review?: boolean }): 
 export function register(program: Command): void {
   program
     .command("run")
-    .description("Create a run and execute all stages (pack → lift → red so far)")
+    .description("Create a run and execute all stages: pack → lift → red → lower → verify")
     .argument("[input]", "local folder or https://github.com/<owner>/<repo>")
     .option("--to <lang>", "target language (go, rust, typescript, python, …)")
     .option("--framework <f>", "target framework (optional)")
@@ -113,7 +113,7 @@ export function register(program: Command): void {
     .option("--review", "pause after lift so you can edit the IR, then `resume`")
     .option("--budget <n>", "total token budget for the archive (est.)")
     .option("--history-budget <n>", "token budget for git history (est.)")
-    .option("--loose-errors", "accepted for compatibility; not used yet")
+    .option("--loose-errors", "verify: two errors match even when their categories differ")
     .option("--force", "accepted for compatibility (a new run has nothing to redo)")
     .action(async (inputArg: string | undefined, opts: RunOpts, cmd: Command) => {
       const g = globals(cmd);
@@ -150,8 +150,7 @@ export function register(program: Command): void {
       }
       if (!g.quiet) console.error(pc.dim("run " + run.id));
 
-      const code = await driveRun(run, g, { finish: true, review, force: opts.force === true }, true);
-      if (code === 0 && !g.quiet) console.error(pc.dim("lower/verify not implemented yet"));
+      const code = await driveRun(run, g, { finish: true, review, force: opts.force === true, ...(opts.looseErrors ? { looseErrors: true } : {}) }, true);
       if (code !== 0) process.exitCode = code;
     });
 }
