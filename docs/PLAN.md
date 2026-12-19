@@ -331,6 +331,16 @@ git log -p | grep -E 'sk-[A-Za-z0-9_-]{20,}'
 
 ---
 
+### M8 — TUI: interactive terminal app (OpenTUI)
+
+A full-screen terminal app, like Claude Code or Codex: `submigrate` with no arguments opens it. You start and watch migrations, open modules and diffs, and ask Savant questions from one input box. It is built with **OpenTUI** (`@opentui/react`, pinned) as a new `apps/tui` package on top of the existing core, events and `reduce()`.
+
+**Full implementation plan, with architecture, steps T0–T6, gates, risks and testing: [`docs/TUI_PLAN.md`](TUI_PLAN.md).**
+
+**✅ Gate M8:** `submigrate` opens the TUI; a finished run replays to its real numbers; `/migrate` runs a live migration with cancel and resume; plain-text questions reach Savant; `dist/submigrate` (single executable) works; every existing CLI command behaves as before.
+
+---
+
 ## 5. Cut rules
 
 **Go / no-go checks:**
