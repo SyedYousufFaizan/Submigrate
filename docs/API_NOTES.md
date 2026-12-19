@@ -48,3 +48,20 @@ Estimates use bytes ÷ 3.6. The real `prompt_tokens` from the first Savant call 
 - The real token count is about 10% above the bytes ÷ 3.6 estimate (1,577,651). A better ratio for this mix is about 3.26 bytes per token.
 - A cold call this size waits about 12 minutes before the first token. Use long timeouts and show a "waiting for Savant" line in the CLI and Studio.
 - The cache works on the first try: the packed prefix is byte-identical between calls.
+
+## M3 real run: LOWER, same run (2026-12-19, 14:51–16:10 IST)
+
+| Calls | Effort | Prompt tokens each | Cached | First token | Total time | Cost each |
+|---|---|---|---|---|---|---|
+| 003 chat (`ask`, first call after about 2 h idle) | low | 1,738,995 | **0%** | 86 s | 91 s | $0.176 |
+| 004–005 oracle (worker questions) | low | ~1.739M | **100%** | 51–81 s | 55–85 s | $0.020 |
+| 006–017 worker (`savant` worker, one call per module attempt) | low | ~1.742–1.748M | 99.5–100% | 10–372 s | 11–391 s | $0.018–0.032 |
+| 012 escalation (first high-effort call in about 2.5 h) | high | 1,756,779 | **0%** | 125 s | 129 s | $0.177 |
+| 015 escalation (about 25 min after 012) | high | 1,741,606 | 99.8% | 534 s | 671 s | $0.042 |
+
+- **The cache expires.** It was cold again about 2 h after the last call.
+- **It looks separate per effort level.** Low-effort calls were 100% cached while the next high-effort call was 0%, and the high-effort call after that was warm again. Keep runs on one effort level where possible, or expect one cold call (about $0.18) per effort level.
+- **Most of the wait is not reading the prompt.** A warm, low-effort call that writes about 40 lines finished in 11–13 s. Ones that wrote a whole module took 2–6 min, so the time tracks the output and reasoning, not the 1.7M-token prompt.
+- **Workers:** a `savant-low` tool-loop turn (no archive, conversation resent each turn) took 1–5 min, so a module needed 15–30+ min. The `savant` worker (one warm call that returns the whole file) did most modules in 2–5 min at about $0.02.
+- **Savant's file formats vary.** Answers used `=== FILE: x ===` with and without the closing `===` on the footer, a `FILE: x` line followed by a code fence, or a bare code fence. One duplicate block elided code (`... (as above …)`). The parser now accepts all of these and ignores elided files.
+- **Result:** 59/59 tests passing. Savant spend for the whole run, from pack to green, is **$0.98** over 20 calls, including the calls wasted while these format issues were found. The `savant-low` workers of the first attempt cost another $0.02.
