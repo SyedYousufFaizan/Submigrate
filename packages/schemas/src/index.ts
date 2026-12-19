@@ -59,6 +59,8 @@ export const Totals = z.object({
   workers: WorkerTotals,
   tests: TestCounts.optional(),
   parity: z.object({ matched: int(), total: int() }).optional(),
+  /** Cases from the original project's data-driven test fixtures, run against the migrated code. */
+  fixtures: z.object({ passed: int(), total: int() }).optional(),
   speedupX: z.number().optional(),
 });
 export type Totals = z.infer<typeof Totals>;
@@ -289,7 +291,7 @@ export type EquivalenceReport = z.infer<typeof EquivalenceReport>;
 
 // ───────────────────────── Savant calls ─────────────────────────
 export const SavantPurpose = z.enum([
-  "ping", "lift", "lift-repair", "red", "red-heal", "oracle", "chat", "worker", "escalation", "oracles", "oracle-heal", "mismatch-fix",
+  "ping", "lift", "lift-repair", "red", "red-heal", "oracle", "chat", "worker", "fixtures", "fixture-fix", "escalation", "oracles", "oracle-heal", "mismatch-fix",
 ]);
 export type SavantPurpose = z.infer<typeof SavantPurpose>;
 

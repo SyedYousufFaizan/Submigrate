@@ -208,7 +208,7 @@ test("happy path: every worker gets it right, all modules go green and the final
   const run = await redRun();
   const { worker, sent } = fakeWorker();
   const { session, calls } = fakeSession("unused");
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   expect(res.stoppedReason).toBeUndefined();
@@ -251,7 +251,7 @@ test("self-heal: a failing test sends the failure back on the same conversation 
     return "custom";
   });
   const { session, calls } = fakeSession("unused");
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   const beta = sent.filter((s) => s.id === "beta");
@@ -281,7 +281,7 @@ test("escalation: after two failed worker attempts the Savant fixes the file wit
     return "custom";
   });
   const { session, calls } = fakeSession("The increment was off by one.\n" + file("src/beta.js", GOOD.beta!.trimEnd()));
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   expect(sent.filter((s) => s.id === "beta").length).toBe(2); // MAX_WORKER_ATTEMPTS, then escalation
@@ -310,7 +310,7 @@ test("escalation: FILE blocks for paths the module may not write are ignored", a
   });
   const answer = file("src/beta.js", GOOD.beta!.trimEnd()) + file("src/alpha.js", "module.exports = {};") + file("test/beta.test.js", "module.exports = {};");
   const { session } = fakeSession(answer);
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   const evs = await events(run);
@@ -327,7 +327,7 @@ test("revert: code that never compiles is put back to the stub, the stage still 
     return "custom";
   });
   const { session, calls } = fakeSession("I could not find a fix for this one.");
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("partial");
   expect(res.summary).toMatchObject({ total: 5, passed: 3, failed: 2 });
@@ -354,12 +354,12 @@ test("resume: calling lower again on a green run skips every wave and never call
   const run = await redRun();
   const first = fakeWorker();
   const { session } = fakeSession("unused");
-  await lower(run, { worker: first.worker, session, concurrency: 2 });
+  await lower(run, { worker: first.worker, session, concurrency: 2, fixtures: false });
   expect(first.sent.length).toBe(3);
 
   const reopened = await openRun(run.cfg, run.id);
   const second = fakeWorker();
-  const res = await lower(reopened, { worker: second.worker, session, concurrency: 2 });
+  const res = await lower(reopened, { worker: second.worker, session, concurrency: 2, fixtures: false });
 
   expect(second.sent.length).toBe(0);
   expect(res.status).toBe("green");
@@ -376,12 +376,12 @@ test("resume: calling lower again on a green run skips every wave and never call
 test("resume: a green module whose file was put back to the stub is redone", async () => {
   const run = await redRun();
   const { session } = fakeSession("unused");
-  await lower(run, { worker: fakeWorker().worker, session, concurrency: 2 });
+  await lower(run, { worker: fakeWorker().worker, session, concurrency: 2, fixtures: false });
   await fs.promises.writeFile(run.path("workspace", "src", "gamma.js"), STUB);
 
   const reopened = await openRun(run.cfg, run.id);
   const second = fakeWorker();
-  const res = await lower(reopened, { worker: second.worker, session, concurrency: 2 });
+  const res = await lower(reopened, { worker: second.worker, session, concurrency: 2, fixtures: false });
   expect(second.sent.map((s) => s.id)).toEqual(["gamma"]);
   expect(res.status).toBe("green");
 });
@@ -397,7 +397,7 @@ test("oracle: a worker that asks the global oracle produces oracle_query and ora
     return "custom";
   });
   const { session, calls } = fakeSession("unused", "It doubles negatives too.");
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   expect(toolAnswer).toBe("It doubles negatives too.");
@@ -418,7 +418,7 @@ test("budget: when the spending limit is already reached the stage stops early i
   run.cfg.limits.maxRunUsd = 0;
   const { worker, sent } = fakeWorker();
   const { session } = fakeSession("unused");
-  const res = await lower(run, { worker, session, concurrency: 2 });
+  const res = await lower(run, { worker, session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("partial");
   expect(res.stoppedReason).toContain("SUBMIGRATE_MAX_RUN_USD");
@@ -436,7 +436,7 @@ test("lower refuses to run before red is done", async () => {
   const run = await redRun();
   await run.setStage("red", "pending");
   const { worker, sent } = fakeWorker();
-  await expect(lower(run, { worker, session: fakeSession("x").session })).rejects.toThrow(LowerError);
+  await expect(lower(run, { worker, session: fakeSession("x").session, fixtures: false })).rejects.toThrow(LowerError);
   expect(sent.length).toBe(0);
   const again = await openRun(run.cfg, run.id);
   expect(again.state.stages.lower.status).toBe("failed");
@@ -471,7 +471,7 @@ const directRun = async (): Promise<Run> => {
 test("direct mode: one Savant worker call per module writes the FILE block and every module goes green", async () => {
   const run = await directRun();
   const { session, calls } = directSession((id) => goodAnswer(id));
-  const res = await lower(run, { session, concurrency: 2 }); // no worker: direct mode
+  const res = await lower(run, { session, concurrency: 2, fixtures: false }); // no worker: direct mode
 
   expect(res.status).toBe("green");
   expect(res.summary).toMatchObject({ total: 5, passed: 5, failed: 0 });
@@ -493,7 +493,7 @@ test("direct mode: one Savant worker call per module writes the FILE block and e
 test("direct mode self-heal: the second call is a FIX task naming the failing test and goes green", async () => {
   const run = await directRun();
   const { session, calls } = directSession((id, _task, n) => (id === "beta" && n === 1 ? file("src/beta.js", WRONG_BETA.trimEnd()) + "DONE: first try.\n" : goodAnswer(id)));
-  const res = await lower(run, { session, concurrency: 2 });
+  const res = await lower(run, { session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   const beta = calls.filter((c) => c.id === "beta");
@@ -513,7 +513,7 @@ test("direct mode: FILE blocks for any path but the module's own file are ignore
   const run = await directRun();
   const evil = file("src/alpha.js", "module.exports = {};") + file("test/beta.test.js", "module.exports = {};") + file("../evil.js", "x");
   const { session } = directSession((id) => (id === "beta" ? evil + goodAnswer("beta") : goodAnswer(id)));
-  const res = await lower(run, { session, concurrency: 2 });
+  const res = await lower(run, { session, concurrency: 2, fixtures: false });
 
   expect(res.status).toBe("green");
   expect(await readWs(run, "src/alpha.js")).toBe(GOOD.alpha!);

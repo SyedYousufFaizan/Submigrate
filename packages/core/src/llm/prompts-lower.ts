@@ -169,6 +169,79 @@ export function directWorkerTask(i: DirectWorkerTaskInput): string {
   );
 }
 
+// ───────────────────────── original fixtures (data-driven test cases) ─────────────────────────
+
+export const FIXTURE_DIR = "testdata/fixtures";
+export const FIXTURE_REPORT = ".submigrate/fixture-report.json";
+
+export interface FixturesTaskInput {
+  targetLanguage: string;
+  /** Workspace files of the migrated project (module files), or just their public signatures when too big. */
+  files: readonly TaskFile[];
+  signatures?: string;
+  /** Paths the new test file must not use. */
+  takenPaths: readonly string[];
+  /** Heal round: build/test output of the previous fixture test. */
+  problem?: string;
+  previous?: TaskFile;
+}
+
+export function fixturesTask(i: FixturesTaskInput): string {
+  return (
+    "TASK: ORIGINAL TEST FIXTURES\n" +
+    "The migrated " + i.targetLanguage + " project below already passes its own unit tests. Check it against the ORIGINAL project's data-driven test fixtures:\n" +
+    "files in the archive's human tests that hold many cases as data (inputs plus expected outputs or expected errors) and that the original tests load and run, e.g. JSON/YAML/text case files.\n\n" +
+    "If the original has no such fixtures, reply with exactly one line: FIXTURES: NONE\n\n" +
+    "Otherwise:\n" +
+    "1. List every fixture file the original tests run, one per line, with its path exactly as in the archive: FIXTURES: <path>\n" +
+    "   SubMigrate copies each one to " + FIXTURE_DIR + "/<that same path> inside the project.\n" +
+    "2. Write ONE new " + i.targetLanguage + " test file that, for every case in every listed fixture file (read from " + FIXTURE_DIR + "/…, relative to the project root, which is the working directory when tests run):\n" +
+    "   - runs the case through the migrated project's PUBLIC API, with exactly the comparison and error rules the original test harness uses (read it in the archive);\n" +
+    "   - never stops at the first failure and never crashes on one case (catch errors/panics per case);\n" +
+    "   - skips the case kinds the original harness skips (e.g. benchmarks);\n" +
+    "   - writes a JSON report to " + FIXTURE_REPORT + " (create the folder): {\"cases\":[{\"file\":\"<fixture path>\",\"case\":\"<short input description>\",\"ok\":true|false,\"expected\":\"<text>\",\"got\":\"<text>\"}]};\n" +
+    "   - is ONE top-level test whose name contains SubmigrateFixtures (Go: func TestSubmigrateFixtures; Python: def test_submigrate_fixtures; Rust: fn submigrate_fixtures; JS/TS: test(\"SubmigrateFixtures\")), which fails when any case fails.\n" +
+    "   Use only the standard library and what the project already depends on. Do not use these paths: " + i.takenPaths.join(", ") + ".\n" +
+    "Return the test file as one FILE block (=== FILE: <path> === … === END FILE ===).\n\n" +
+    (i.problem && i.previous
+      ? "Your previous fixture test did not build or crashed. Fix it.\nPrevious file:\n" + fileBlocksText([i.previous]) + "\nOutput:\n" + tailText(i.problem).replace(/\n+$/, "") + "\n\n"
+      : "") +
+    "The migrated project:\n" +
+    (i.files.length > 0 ? fileBlocksText(i.files) : "") +
+    (i.signatures ? "Public signatures:\n" + i.signatures + "\n" : "")
+  );
+}
+
+export interface FixtureFailure {
+  file: string;
+  case: string;
+  expected: string;
+  got: string;
+}
+
+export interface FixtureFixTaskInput {
+  failures: readonly FixtureFailure[];
+  failingCount: number;
+  totalCount: number;
+  files: readonly TaskFile[];
+  allowedPaths: readonly string[];
+  testPath: string;
+}
+
+export function fixtureFixTask(i: FixtureFixTaskInput): string {
+  return (
+    "TASK: FIXTURE FIX\n" +
+    "The migrated project passes its own unit tests, but " + i.failingCount + " of " + i.totalCount +
+    " cases from the ORIGINAL project's test fixtures fail when run through its public API (test: " + i.testPath + "). The original is the ground truth.\n" +
+    "Failing cases (up to " + i.failures.length + " shown):\n" +
+    JSON.stringify(i.failures, null, 1) + "\n\n" +
+    "Current files:\n" +
+    fileBlocksText(i.files) + "\n" +
+    "Find the real causes using the archive (the original implementation and its tests) and return complete corrected files as FILE blocks (=== FILE: <path> === … === END FILE ===).\n" +
+    "You may change: " + i.allowedPaths.join(", ") + ". Never change tests or fixtures. Keep every public signature. Do not break other behavior.\n"
+  );
+}
+
 // ───────────────────────── worker system prompt (§14.5) ─────────────────────────
 
 export function workerSystem(sourceLanguage: string, targetLanguage: string): string {

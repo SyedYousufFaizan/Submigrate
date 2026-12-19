@@ -17,6 +17,7 @@ import { computeWaves, waveOf } from "./dag";
 import { readIR } from "./lift";
 import { BudgetExceededError, openSavantSession, type SavantSession } from "./savant-session";
 import { loadWorkOrder } from "./workorder";
+import { runFixtures } from "./fixtures";
 
 export const MAX_WORKER_TURNS = 16;
 /** Worker attempts per module per wave: the first try plus one fix turn (SPEC §13.3). */
@@ -41,6 +42,8 @@ export interface LowerOptions {
   worker?: WorkerClient;
   /** Parallel workers per wave. Default cfg.workerConcurrency. */
   concurrency?: number;
+  /** Run the original project's data-driven fixtures after the waves (default true). */
+  fixtures?: boolean;
 }
 
 export interface LowerResult {
@@ -525,6 +528,10 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       await run.updateTotals((t) => {
         t.tests = { passed: summary.passed, failed: summary.failed, total: summary.total };
       });
+    }
+    // ── the original's data-driven test fixtures ─────────────────
+    if (opts.fixtures !== false) {
+      await runFixtures({ run, ir, getSession, check: () => check("heal"), say, guardBudget });
     }
   } catch (e) {
     if (!(e instanceof BudgetExceededError)) throw e;
