@@ -154,6 +154,7 @@ export function createApp(opts: AppOptions, ctl: AppControl = { port: () => 0 })
       { kind: "claude", label: "Claude", available: Boolean(sec.anthropicApiKey) || active.kind === "claude", model: claudeModel, models: claudeModels },
       { kind: "openai", label: "OpenAI", available: Boolean(sec.openaiApiKey && openaiModel), model: openaiModel ?? null, models: openaiModel ? [openaiModel] : [] },
       { kind: "gemini", label: "Gemini", available: Boolean(sec.geminiApiKey && geminiModel), model: geminiModel ?? null, models: geminiModel ? [geminiModel] : [] },
+      { kind: "savant", label: "Savant (warm archive, one call per module)", available: Boolean(sec.subqApiKey), model: cfg.subq.model, models: [cfg.subq.model] },
       { kind: "savant-low", label: "Savant (low effort)", available: Boolean(sec.subqApiKey), model: cfg.subq.model, models: [cfg.subq.model] },
     ];
     return json({ default: active, defaultLabel: workerLabel(active), concurrency: cfg.workerConcurrency, workers });

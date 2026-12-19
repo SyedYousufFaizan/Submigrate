@@ -45,7 +45,7 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 export type Side = "source" | "target";
 
 export interface WorkerOption {
-  kind: "claude" | "openai" | "gemini" | "savant-low";
+  kind: "claude" | "openai" | "gemini" | "savant" | "savant-low";
   label: string;
   available: boolean;
   model: string | null;

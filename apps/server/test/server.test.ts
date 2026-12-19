@@ -114,7 +114,7 @@ describe("health, runs, workers", () => {
     const text = await res.text();
     expect(text).not.toContain("DO-NOT-LEAK");
     const body = JSON.parse(text) as { workers: { kind: string; available: boolean }[] };
-    expect(body.workers.map((w) => w.kind)).toEqual(["claude", "openai", "gemini", "savant-low"]);
+    expect(body.workers.map((w) => w.kind)).toEqual(["claude", "openai", "gemini", "savant", "savant-low"]);
     expect(body.workers.find((w) => w.kind === "claude")!.available).toBe(true);
     expect(body.workers.find((w) => w.kind === "gemini")!.available).toBe(false);
   });

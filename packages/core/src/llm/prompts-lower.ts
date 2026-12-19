@@ -146,6 +146,28 @@ export function mismatchFixTask(i: MismatchFixTaskInput): string {
   );
 }
 
+// ───────────────────────── savant worker (one warm call per attempt) ─────────────────────────
+
+export interface DirectWorkerTaskInput {
+  /** The module's work order (§14.6); its "Current stub" section holds the file as it is now. */
+  workOrder: string;
+  targetPath: string;
+  /** Build or test failure from the last attempt; absent on the first attempt. */
+  problem?: string;
+}
+
+export function directWorkerTask(i: DirectWorkerTaskInput): string {
+  return (
+    (i.problem ? "TASK: FIX ONE MODULE\n" : "TASK: IMPLEMENT ONE MODULE\n") +
+    "You are the coder for one module of this migration. The archive above is the whole original repository with its tests and git history: use it as the ground truth for behavior.\n\n" +
+    i.workOrder.replace(/\n+$/, "") + "\n\n" +
+    (i.problem ? "Problem after the last attempt (the file shown under \"Current stub\" is that attempt):\n" + tailText(i.problem).replace(/\n+$/, "") + "\n\n" : "") +
+    "Return exactly one FILE block with the complete " + (i.problem ? "corrected " : "") + "content of " + i.targetPath + ". " +
+    "Keep every public signature from the work order. Do not write any other file; tests are read-only.\n" +
+    "After the FILE block, write one line starting with \"DONE:\" (1–2 sentences on what you did).\n"
+  );
+}
+
 // ───────────────────────── worker system prompt (§14.5) ─────────────────────────
 
 export function workerSystem(sourceLanguage: string, targetLanguage: string): string {

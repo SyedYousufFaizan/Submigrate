@@ -86,18 +86,20 @@ export function pickWorker(env: Env): WorkerSpec {
       return gemini();
     case "savant-low":
       return { kind: "savant-low" };
+    case "savant":
+      return { kind: "savant" };
     case "auto":
       if (str(env, "ANTHROPIC_API_KEY")) return claude();
       if (str(env, "OPENAI_API_KEY") && str(env, "OPENAI_MODEL")) return openai();
       if (str(env, "GEMINI_API_KEY") && str(env, "GEMINI_MODEL")) return gemini();
-      return { kind: "savant-low" };
+      return { kind: "savant" };
     default:
-      throw new ConfigError("SUBMIGRATE_WORKER must be auto, claude, openai, gemini or savant-low");
+      throw new ConfigError("SUBMIGRATE_WORKER must be auto, claude, openai, gemini, savant or savant-low");
   }
 }
 
 export function workerLabel(w: WorkerSpec): string {
-  return w.kind === "savant-low" ? "savant-low" : w.kind + ":" + w.model;
+  return w.kind === "savant-low" || w.kind === "savant" ? w.kind : w.kind + ":" + w.model;
 }
 
 export function loadConfig(env: Env): Config {

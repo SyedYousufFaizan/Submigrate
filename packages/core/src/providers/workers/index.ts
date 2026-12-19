@@ -17,5 +17,11 @@ export function createWorker(cfg: Config, opts: { fetch?: typeof fetch; limiter?
     case "gemini":
     case "savant-low":
       return new OpenAICompatWorker(cfg, opts);
+    case "savant": {
+      // The savant worker needs no tool loop (lower calls Savant directly); for tool-loop callers such as ping, behave as savant-low.
+      const low = Object.create(cfg) as Config;
+      Object.defineProperty(low, "worker", { value: { kind: "savant-low" }, enumerable: true });
+      return new OpenAICompatWorker(low, opts);
+    }
   }
 }

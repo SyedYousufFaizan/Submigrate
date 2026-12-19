@@ -25,6 +25,8 @@ export const WorkerSpec = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("openai"), model: z.string(), baseURL: z.string().optional() }),
   z.object({ kind: z.literal("gemini"), model: z.string() }),
   z.object({ kind: z.literal("savant-low") }),
+  /** Savant with the warm packed archive: one call per attempt returns the whole module file (no tool loop). */
+  z.object({ kind: z.literal("savant") }),
 ]);
 export type WorkerSpec = z.infer<typeof WorkerSpec>;
 
@@ -287,7 +289,7 @@ export type EquivalenceReport = z.infer<typeof EquivalenceReport>;
 
 // ───────────────────────── Savant calls ─────────────────────────
 export const SavantPurpose = z.enum([
-  "ping", "lift", "lift-repair", "red", "red-heal", "oracle", "chat", "escalation", "oracles", "oracle-heal", "mismatch-fix",
+  "ping", "lift", "lift-repair", "red", "red-heal", "oracle", "chat", "worker", "escalation", "oracles", "oracle-heal", "mismatch-fix",
 ]);
 export type SavantPurpose = z.infer<typeof SavantPurpose>;
 

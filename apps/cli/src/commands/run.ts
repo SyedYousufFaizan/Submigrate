@@ -43,8 +43,10 @@ export function parseWorker(spec: string, current: WorkerSpec): WorkerSpec {
       return { kind: "gemini", model };
     case "savant-low":
       return { kind: "savant-low" };
+    case "savant":
+      return { kind: "savant" };
     default:
-      throw new ConfigError("unknown worker '" + kind + "' (use claude[:model], openai:<model>, gemini:<model> or savant-low)");
+      throw new ConfigError("unknown worker '" + kind + "' (use claude[:model], openai:<model>, gemini:<model>, savant or savant-low)");
   }
 }
 
@@ -107,7 +109,7 @@ export function register(program: Command): void {
     .argument("[input]", "local folder or https://github.com/<owner>/<repo>")
     .option("--to <lang>", "target language (go, rust, typescript, python, …)")
     .option("--framework <f>", "target framework (optional)")
-    .option("--worker <kind[:model]>", "worker: claude[:model], openai:<model>, gemini:<model> or savant-low")
+    .option("--worker <kind[:model]>", "worker: claude[:model], openai:<model>, gemini:<model>, savant or savant-low")
     .option("--review", "pause after lift so you can edit the IR, then `resume`")
     .option("--budget <n>", "total token budget for the archive (est.)")
     .option("--history-budget <n>", "token budget for git history (est.)")

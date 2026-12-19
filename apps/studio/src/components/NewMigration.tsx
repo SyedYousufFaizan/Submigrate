@@ -21,6 +21,8 @@ function specFor(w: WorkerOption, fallback: WorkerSpec): WorkerSpec {
       return { kind: "gemini", model: w.model ?? "" };
     case "savant-low":
       return { kind: "savant-low" };
+    case "savant":
+      return { kind: "savant" };
   }
 }
 

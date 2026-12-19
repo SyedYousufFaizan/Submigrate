@@ -87,10 +87,11 @@ export async function pingSavant(cfg: Config, opts: { fetch?: typeof fetch; stre
 }
 
 export async function pingWorker(cfg: Config, opts: PingOptions = {}): Promise<WorkerPing> {
-  let label = cfg.worker.kind === "savant-low" ? "savant-low" : cfg.worker.kind + ":" + cfg.worker.model;
+  let label = cfg.worker.kind === "savant-low" || cfg.worker.kind === "savant" ? cfg.worker.kind : cfg.worker.kind + ":" + cfg.worker.model;
   try {
     const worker = opts.worker ?? createWorker(cfg, { fetch: opts.fetch });
-    label = worker.label;
+    if (cfg.worker.kind === "savant") label = "savant (checked through savant-low)";
+    else label = worker.label;
     const conv = worker.startConversation("You are a connectivity check. Follow the user's instruction exactly.", []);
     const r = await worker.send(conv, PING_TASK, {
       maxTurns: 1,

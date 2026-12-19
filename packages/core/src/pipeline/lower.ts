@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { TestSummary, type FeatureIR, type ModuleSpec, type ModuleStatus } from "@submigrate/schemas";
 import { parseFileBlocks } from "../llm/fileblocks";
-import { escalationTask, tailText, workerSystem, type TaskFile } from "../llm/prompts-lower";
+import { directWorkerTask, escalationTask, tailText, workerSystem, type TaskFile } from "../llm/prompts-lower";
 import { redactError } from "../util/redact";
 import { tail } from "../util/proc";
 import { safeWriteFile, ToolchainRunner, type TestRunResult } from "../toolchain/runner";
@@ -10,7 +10,7 @@ import { groupErrorsByModule, parseCompileErrors, type CompileError } from "../t
 import { attributeTest, summarizeTests } from "../toolchain/attribution";
 import { createWorker } from "../providers/workers/index";
 import type { ToolHandler, WorkerClient, WorkerConversation } from "../providers/workers/types";
-import { createWorkerToolbox } from "../providers/workers/tools";
+import { appendTranscript, createWorkerToolbox } from "../providers/workers/tools";
 import type { Run } from "../run";
 import { safeJoin } from "../util/paths";
 import { computeWaves, waveOf } from "./dag";
@@ -27,6 +27,7 @@ export const FIX_OUTPUT_TOKENS = 8_000;
 /** Safety net: build/fix rounds per wave. Budgets above end the loop well before this. */
 const MAX_ROUNDS = 6;
 const ESCALATION_MAX_TOKENS = 64_000;
+const DIRECT_MAX_TOKENS = 64_000;
 
 export class LowerError extends Error {
   override name = "LowerError";
@@ -155,7 +156,10 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
 
   let session: SavantSession | undefined = opts.session;
   const getSession = async (): Promise<SavantSession> => (session ??= await openSavantSession(run, { fetch: opts.fetch }));
-  const worker = opts.worker ?? createWorker(run.cfg, opts.fetch ? { fetch: opts.fetch } : {});
+  // The "savant" worker is one warm Savant call per attempt (the archive already holds the whole repo): no tool loop.
+  const direct = !opts.worker && run.cfg.worker.kind === "savant";
+  const worker = direct ? undefined : (opts.worker ?? createWorker(run.cfg, opts.fetch ? { fetch: opts.fetch } : {}));
+  if (direct) say("worker: savant — one warm Savant call per module attempt");
   const system = workerSystem(run.state.sourceLanguage, run.state.target.language);
 
   const guardBudget = (): void => {
@@ -213,8 +217,40 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       t.workers.costUsd = t.workers.costUsd === null || costUsd === null ? null : t.workers.costUsd + costUsd;
     });
 
+  // ── savant worker: one warm call returns the whole module file ─
+  const directTurn = async (c: ModCtx, status: "coding" | "healing", problem?: string): Promise<void> => {
+    guardBudget();
+    c.attempts++;
+    await setStatus(c, status);
+    const target = normRel(c.mod.targetPath);
+    try {
+      const wo = await loadWorkOrder(run, ir, c.mod.id, c.wave + 1);
+      const task = directWorkerTask({ workOrder: wo.text, targetPath: target, ...(problem ? { problem } : {}) });
+      await appendTranscript(run, c.mod.id, { kind: "turn", wave: c.wave, attempt: c.attempts, status, text: task.slice(0, 2000) });
+      const s = await getSession();
+      const res = await s.call("worker", task, { effort: "low", maxTokens: DIRECT_MAX_TOKENS });
+      await appendTranscript(run, c.mod.id, { kind: "savant", n: res.record.n, text: res.text.slice(0, 40_000) });
+      const parsed = parseFileBlocks(res.text);
+      const mine = parsed.files.filter((f) => normRel(f.path) === target);
+      for (const f of parsed.files) if (normRel(f.path) !== target) say(c.mod.id + ": ignored FILE block " + f.path + " (only " + target + " may be written)", "warn");
+      const last = mine[mine.length - 1];
+      if (!last || last.content.trim() === "") {
+        say(c.mod.id + ": Savant returned no FILE block for " + target, "warn");
+      } else {
+        writeWs(target, last.content.endsWith("\n") ? last.content : last.content + "\n");
+        await run.events.emit({ type: "files_written", payload: { by: "worker", moduleId: c.mod.id, paths: [target] } });
+      }
+      const done = /^DONE:.*$/m.exec(res.text)?.[0]?.trim();
+      if (done) await run.events.emit({ type: "worker_note", payload: { moduleId: c.mod.id, text: done.slice(0, 300) } });
+    } catch (e) {
+      if (e instanceof BudgetExceededError) throw e;
+      say(c.mod.id + ": savant worker attempt " + c.attempts + " failed: " + redactError(e), "warn");
+    }
+  };
+
   // ── one worker turn (first try or fix) ────────────────────────
   const workerTurn = async (c: ModCtx, text: string, status: "coding" | "healing"): Promise<void> => {
+    if (!worker) throw new Error("no tool-loop worker configured");
     guardBudget();
     c.attempts++;
     await setStatus(c, status);
@@ -317,7 +353,8 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
           ? "The build failed after your change. Fix " + c.mod.targetPath + " (write the whole file with write_file), then reply DONE:.\n\n" + detail
           : "The project builds, but tests for your module fail. Fix " + c.mod.targetPath +
             " (write the whole file with write_file), then reply DONE:. Tests are read-only; if a test looks wrong, ask the oracle and say so in your final message.\n\n" + detail;
-      await workerTurn(c, msg, "healing");
+      if (direct) await directTurn(c, "healing", (kind === "build" ? "The build failed.\n" : "The project builds, but tests for this module fail.\n") + detail);
+      else await workerTurn(c, msg, "healing");
       return true;
     }
     if (c.escalations < MAX_ESCALATIONS) {
@@ -385,6 +422,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       const best = new Map<string, { passed: number; content: string | undefined }>();
 
       await pool(ctxs, conc, async (c) => {
+        if (direct) return directTurn(c, "coding");
         const wo = await loadWorkOrder(run, ir, c.mod.id, wave);
         await workerTurn(c, wo.text, "coding");
       });
