@@ -97,3 +97,16 @@ Estimates use bytes ÷ 3.6. The real `prompt_tokens` from the first Savant call 
 | The binary without `node_modules` | ✅ With the installed `libopentui.dylib` renamed away, the binary run from another folder still draws the screen, so it uses its embedded copy |
 | Real terminal (a pty through `script`) | ✅ Enters the alternate screen, draws the box, quits on a real `q` keypress, restores the terminal (`?1049l`, cursor shown), exit 0. Plain commands (`--help`, `--version`) start in about 150 ms, and OpenTUI is not loaded for them. |
 | Not checked yet | Linux, Windows, and a binary built on one OS running on another (T6) |
+
+## M8 T3 paid check: `/migrate` from the TUI (2026-12-19, python-slugify → Go)
+
+| Step | Result |
+|---|---|
+| `/migrate https://github.com/un33k/python-slugify --to go --review` typed in the TUI, confirmed with `y` | ✅ pack ran live on screen: 8 test files, 36 source files, 1,301,251 est. tokens, 2.2 s |
+| Lift, first try (high effort, cold) | Savant took **724 s to first token**. The test script quit at 905 s, which cancelled the call cleanly: lift was marked failed "run cancelled" and could be resumed. The cut-off call returned no usage figures, so its cost is unknown (if SubQ charged for the prompt, about $0.13). |
+| Retry | `HTTP 401: API key is not active`, fixed when the human updated the key |
+| Lift, after the key update (CLI `lift`, cold) | ✅ 1,434,090 tokens, 0% cached, **$0.17**, 465 s → 8 modules, 4 waves, 57 vectors, go preset |
+| TUI opened on the run afterwards | ✅ shows the cancelled and the successful lift, `/status` and `/quit` work (exit 0, terminal restored) |
+
+- Cold lift time varies a lot: 148 s (jmespath, morning), 465 s, and more than 900 s on the same day. The TUI and CLI must not assume a call is stuck before about 15 minutes.
+- In scripted pty tests, keystrokes sometimes did not reach the TUI when it was started through `bun run submigrate`. Started as `bun apps/cli/src/index.ts`, it always worked. Not seen in a real terminal; to be checked by hand.
