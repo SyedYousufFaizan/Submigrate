@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseFileBlocks, renderFileBlocks, stripSingleFence, unsafePathReason } from "../../src/llm/fileblocks";
+import { looksLikePlaceholder, parseFileBlocks, renderFileBlocks, stripSingleFence, unsafePathReason } from "../../src/llm/fileblocks";
 
 test("two files are parsed with their exact content and a trailing newline", () => {
   const r = parseFileBlocks(
@@ -74,4 +74,32 @@ test("renderFileBlocks round-trips through parseFileBlocks", () => {
 test("accepts a footer without the closing ===", () => {
   const r = parseFileBlocks("=== FILE: a.go ===\npackage a\n=== END FILE\nDONE: ok");
   expect(r.files).toEqual([{ path: "a.go", content: "package a\n" }]);
+});
+
+test("reads 'FILE: path' labels followed by code fences (label fenced or bare)", () => {
+  const t = "Diagnosis.\n\n```\nFILE: a.go\n```\n\n```go\npackage a\n```\n\nFILE: b/c.go\n```go\npackage c\n\nfunc C() {}\n```\nDONE: ok";
+  const r = parseFileBlocks(t);
+  expect(r.files).toEqual([
+    { path: "a.go", content: "package a\n" },
+    { path: "b/c.go", content: "package c\n\nfunc C() {}\n" },
+  ]);
+  expect(r.warnings.some((w) => w.includes("labels"))).toBe(true);
+});
+
+test("labeled fences: unsafe paths are rejected and unclosed fences ignored", () => {
+  expect(parseFileBlocks("**FILE: ../x.go**\n```go\nx\n```\n").rejected.map((r) => r.path)).toEqual(["../x.go"]);
+  expect(parseFileBlocks("FILE: a.go\n```go\npackage a\n").files).toEqual([]);
+});
+
+test("real === FILE blocks win; labels are only a fallback", () => {
+  const r = parseFileBlocks("=== FILE: a.go ===\npackage a\n=== END FILE ===\nFILE: b.go\n```go\npackage b\n```\n");
+  expect(r.files.map((f) => f.path)).toEqual(["a.go"]);
+});
+
+test("a duplicate block that elides code does not replace the complete one", () => {
+  const t = "=== FILE: a.go ===\npackage a\n\nfunc A() {}\n=== END FILE ===\n=== FILE: a.go ===\npackage a\n\n... (as above but faster)\n=== END FILE ===\n";
+  const r = parseFileBlocks(t);
+  expect(r.files).toEqual([{ path: "a.go", content: "package a\n\nfunc A() {}\n" }]);
+  expect(looksLikePlaceholder("x\n// ... rest unchanged\n")).toBe(true);
+  expect(looksLikePlaceholder("args ...string\nfmt.Println(xs...)\n")).toBe(false);
 });

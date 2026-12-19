@@ -1,7 +1,7 @@
 // Stage 3: LOWER — workers implement every module, wave by wave, with build + test after each wave (SPEC §13.3).
 import fs from "node:fs";
 import { TestSummary, type FeatureIR, type ModuleSpec, type ModuleStatus } from "@submigrate/schemas";
-import { parseFileBlocks } from "../llm/fileblocks";
+import { looksLikePlaceholder, parseFileBlocks } from "../llm/fileblocks";
 import { directWorkerTask, escalationTask, tailText, workerSystem, type TaskFile } from "../llm/prompts-lower";
 import { redactError } from "../util/redact";
 import { tail } from "../util/proc";
@@ -244,6 +244,8 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       }
       if (!last || last.content.trim() === "") {
         say(c.mod.id + ": Savant returned no FILE block for " + target, "warn");
+      } else if (looksLikePlaceholder(last.content)) {
+        say(c.mod.id + ": Savant's file elides code (\"... as above\"); not written", "warn");
       } else {
         writeWs(target, last.content.endsWith("\n") ? last.content : last.content + "\n");
         await run.events.emit({ type: "files_written", payload: { by: "worker", moduleId: c.mod.id, paths: [target] } });
@@ -339,6 +341,10 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
         say(c.mod.id + " escalation: ignored FILE block " + p + " (not allowed for this module)", "warn");
         continue;
       }
+      if (looksLikePlaceholder(f.content)) {
+        say(c.mod.id + " escalation: ignored FILE block " + p + " (it elides code instead of giving the whole file)", "warn");
+        continue;
+      }
       try {
         writeWs(p, f.content);
         changed.push(p);
@@ -372,7 +378,14 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
     return false;
   };
 
-  const revertToStub = async (c: ModCtx): Promise<void> => {
+  /** Out of fixes and the build is broken: go back to the module's best version that compiled, else the stub. */
+  const revertToStub = async (c: ModCtx, bestVersion?: { passed: number; content: string | undefined }): Promise<void> => {
+    if (bestVersion && bestVersion.passed > 0 && bestVersion.content !== undefined && !isStub(c.mod)) {
+      writeWs(normRel(c.mod.targetPath), bestVersion.content);
+      c.reverted = true;
+      await setStatus(c, "failed", "kept its best version that compiled (" + bestVersion.passed + " tests passing)");
+      return;
+    }
     const stub = readStub(c.mod.targetPath);
     if (stub === undefined) say(c.mod.id + ": no stub saved for " + c.mod.targetPath + "; keeping the last version that compiled", "warn");
     else writeWs(normRel(c.mod.targetPath), stub);
@@ -456,12 +469,12 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
             break;
           }
           if (round >= MAX_ROUNDS) {
-            for (const c of culprits) await revertToStub(c);
+            for (const c of culprits) await revertToStub(c, best.get(c.mod.id));
             continue;
           }
           await pool(culprits, conc, async (c) => {
             const mine = groups[c.mod.id] ?? r.errors;
-            if (!(await remedy(c, "build", buildFailureText(mine, r.output)))) await revertToStub(c);
+            if (!(await remedy(c, "build", buildFailureText(mine, r.output)))) await revertToStub(c, best.get(c.mod.id));
           });
           continue;
         }

@@ -69,6 +69,44 @@ function finish(lines: string[]): string {
   return body.endsWith("\n") ? body : body + "\n";
 }
 
+/** A line like "... (as above)" or "// ... rest unchanged": the model elided code instead of writing the whole file. */
+const PLACEHOLDER = /^\s*(?:\/\/|#|--|\/\*|\*)?\s*(?:\.\.\.|…)\s*[([]?\s*(?:as above|rest|same as|unchanged|existing|remaining|previous|other|everything else|code as)/im;
+
+/** True when a file body contains an elision marker instead of real code. */
+export function looksLikePlaceholder(content: string): boolean {
+  return PLACEHOLDER.test(content);
+}
+
+/** A line that only names a file: "FILE: a.go", "**FILE: a.go**", "### FILE: `a.go`". */
+const LABEL = /^\s*[#>*\s-]*(?:===\s*)?FILE:\s*[`"']?([^\s`"'*=]+)[`"']?\s*(?:===)?[\s*]*$/;
+const FENCE_ANY = /^(`{3,})[A-Za-z0-9_+.#-]*\s*$/;
+
+/**
+ * Fallback for answers that name each file on a "FILE: path" line and put its content in the next code fence
+ * (Savant does this sometimes, even with the label inside a fence of its own).
+ */
+function parseLabeledFences(lines: string[]): { path: string; content: string }[] {
+  const out: { path: string; content: string }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = LABEL.exec(lines[i]!);
+    if (!m) continue;
+    let j = i + 1;
+    // a label wrapped in its own fence: skip that fence's closing line
+    if (i > 0 && /^`{3,}\s*$/.test(lines[i - 1]!.trim()) && j < lines.length && /^`{3,}\s*$/.test(lines[j]!.trim())) j++;
+    while (j < lines.length && lines[j]!.trim() === "") j++;
+    const open = j < lines.length ? FENCE_ANY.exec(lines[j]!) : null;
+    if (!open) continue;
+    const close = new RegExp("^" + open[1] + "\\s*$");
+    const body: string[] = [];
+    let k = j + 1;
+    for (; k < lines.length && !close.test(lines[k]!); k++) body.push(lines[k]!);
+    if (k >= lines.length) continue; // never closed: the answer was cut off
+    out.push({ path: cleanPath(m[1]!), content: body.join("\n") + "\n" });
+    i = k;
+  }
+  return out;
+}
+
 /** Parse every FILE block in a model answer. Duplicate paths: last wins (with a warning). */
 export function parseFileBlocks(text: string): ParsedFileBlocks {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -85,12 +123,17 @@ export function parseFileBlocks(text: string): ParsedFileBlocks {
     if (reason) {
       rejected.push({ path: cur.path, reason });
     } else {
-      if (byPath.has(cur.path)) {
-        warnings.push("duplicate FILE block for " + cur.path + ": the last one wins");
-        order.splice(order.indexOf(cur.path), 1);
+      const body = finish(cur.lines);
+      if (byPath.has(cur.path) && looksLikePlaceholder(body) && !looksLikePlaceholder(byPath.get(cur.path)!)) {
+        warnings.push("duplicate FILE block for " + cur.path + " elides code (\"... as above\"): kept the earlier, complete one");
+      } else {
+        if (byPath.has(cur.path)) {
+          warnings.push("duplicate FILE block for " + cur.path + ": the last one wins");
+          order.splice(order.indexOf(cur.path), 1);
+        }
+        byPath.set(cur.path, body);
+        order.push(cur.path);
       }
-      byPath.set(cur.path, finish(cur.lines));
-      order.push(cur.path);
     }
     cur = null;
   };
@@ -121,6 +164,19 @@ export function parseFileBlocks(text: string): ParsedFileBlocks {
   const open = cur as { path: string; lines: string[] } | null;
   if (open) {
     warnings.push("FILE block " + open.path + " was never closed (answer cut off?): ignored");
+  }
+  if (order.length === 0 && rejected.length === 0 && !open) {
+    const labeled = parseLabeledFences(lines);
+    for (const f of labeled) {
+      const reason = unsafePathReason(f.path);
+      if (reason) rejected.push({ path: f.path, reason });
+      else {
+        if (byPath.has(f.path)) order.splice(order.indexOf(f.path), 1);
+        byPath.set(f.path, f.content);
+        order.push(f.path);
+      }
+    }
+    if (labeled.length > 0) warnings.push("no === FILE markers; read " + labeled.length + " file(s) from \"FILE: path\" labels followed by code fences");
   }
   return { files: order.map((p) => ({ path: p, content: byPath.get(p)! })), rejected, warnings, outside: outside.join("\n").trim() };
 }
