@@ -1,0 +1,16 @@
+{
+  "name": "@submigrate/tui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "dependencies": {
+    "@opentui/core": "0.9.19",
+    "@opentui/react": "0.9.19",
+    "@submigrate/schemas": "workspace:*",
+    "@submigrate/core": "workspace:*",
+    "react": "^19.2.0"
+  }
+}

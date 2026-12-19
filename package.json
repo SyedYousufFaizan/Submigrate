@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
     "studio:build": "bun build apps/studio/src/main.tsx --outdir apps/studio/dist --minify && cp apps/studio/index.html apps/studio/src/styles.css apps/studio/dist/",
-    "studio": "bun apps/cli/src/index.ts studio"
+    "studio": "bun apps/cli/src/index.ts studio",
+    "build:bin": "bun build --compile apps/cli/src/index.ts --outfile dist/submigrate"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",

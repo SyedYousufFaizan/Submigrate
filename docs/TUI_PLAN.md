@@ -67,7 +67,6 @@ apps/
   studio/   React in the browser (unchanged)
   tui/      NEW
     package.json        @submigrate/tui, depends on @opentui/core, @opentui/react, react
-    tsconfig.json       jsxImportSource: "@opentui/react" (see 4.5)
     src/
       index.tsx         startTui(opts): creates the renderer, mounts <App/>, restores the terminal on exit
       app.tsx           layout: header, feed, side panel, input bar, overlays
@@ -120,10 +119,7 @@ All three paths end in the same `store.feed(event)`, so the UI cannot tell them 
 
 ### 4.5 TypeScript and JSX
 
-The Studio uses React DOM's JSX types. OpenTUI's React binding has its own intrinsic elements (`<box>`, `<text>`, `<input>`, `<scrollbox>`), which clash with DOM types in one program.
-- `apps/tui/tsconfig.json` sets `"jsx": "react-jsx"`, `"jsxImportSource": "@opentui/react"` and no DOM lib.
-- The root `tsconfig.json` excludes `apps/tui`.
-- The `typecheck` script runs both: `tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/tui/tsconfig.json`.
+The Studio uses React DOM's JSX; OpenTUI's React binding has its own intrinsic elements (`<box>`, `<text>`, `<input>`, `<scrollbox>`). Checked in T0: one TypeScript program handles both when every `.tsx` file in `apps/tui` starts with the pragma `/** @jsxImportSource @opentui/react */`. So there is no separate tsconfig, and `bun run typecheck` covers the TUI as it is.
 
 ### 4.6 How the CLI opens it
 
@@ -198,8 +194,8 @@ The import is dynamic, so the native library loads only when the TUI opens.
 
 Each step ends with a gate. Commit and push after each step, following `CLAUDE.md` (`(type) plain sentence`, `bun run typecheck && bun test` first).
 
-### T0: Spike: OpenTUI runs and bundles (no API cost)
-- Add `apps/tui` with pinned `@opentui/core` and `@opentui/react`, its `tsconfig.json`, and the `typecheck` script change from 4.5.
+### T0: Spike: OpenTUI runs and bundles (no API cost) ✅ done 2026-12-19, findings in `API_NOTES.md`
+- Add `apps/tui` with pinned `@opentui/core` and `@opentui/react` (JSX set up as in 4.5).
 - `startTui()` draws a box with "SubMigrate" and exits cleanly on `q` or Ctrl-C, restoring the terminal.
 - Check `bun build --compile` on macOS arm64: does the binary start in a fresh shell, from a different folder, with `node_modules` out of reach?
 - Write the findings to `docs/API_NOTES.md`.

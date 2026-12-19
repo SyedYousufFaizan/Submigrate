@@ -85,3 +85,15 @@ Estimates use bytes ÷ 3.6. The real `prompt_tokens` from the first Savant call 
 - **The cache can expire within 35 minutes.** An earlier gap of about 2 h was also cold. Plan for runs that pause more than about 30 minutes to start cold again.
 - **Timing pitfall:** the first verify ran both oracles at the same time, and Go looked 0.86× (slower). Run one after the other, they measure Python 12.7–12.8 ms and Go 4.6–5.1 ms for 59 vectors × 50 iterations, so 2.6×. Verify now runs them in sequence, 3 times each, and reports the median.
 - Total Savant spend for the whole jmespath run, pack → lift → red → lower → fixtures → verify: **$1.26 over 25 calls**.
+
+## M8 T0: OpenTUI spike (2026-12-19, macOS arm64, Bun 1.4.2)
+
+| Check | Result |
+|---|---|
+| Install `@opentui/core` and `@opentui/react` 0.9.19 | ✅ Bun pulls the native package `@opentui/core-darwin-arm64` (`libopentui.dylib`, 6.9 MB). No Zig toolchain needed. Harmless warning: OpenTUI declares a TypeScript peer older than our 7.1. |
+| One tsconfig for the Studio (React DOM) and the TUI | ✅ Works when every TUI `.tsx` file starts with `/** @jsxImportSource @opentui/react */`; no second tsconfig |
+| Component tests | ✅ `testRender` from `@opentui/react/test-utils`: `captureCharFrame()` gives the screen as text, `mockInput` presses keys. Pressing Escape and then another key straight away reads as Alt+key, as in a real terminal, so tests press one key per renderer. |
+| `bun build --compile apps/cli/src/index.ts` | ✅ 845 modules, about 0.2 s, an **80 MB** binary. OpenTUI imports its dylib with `{ type: "file" }`, so it is embedded. |
+| The binary without `node_modules` | ✅ With the installed `libopentui.dylib` renamed away, the binary run from another folder still draws the screen, so it uses its embedded copy |
+| Real terminal (a pty through `script`) | ✅ Enters the alternate screen, draws the box, quits on a real `q` keypress, restores the terminal (`?1049l`, cursor shown), exit 0. Plain commands (`--help`, `--version`) start in about 150 ms, and OpenTUI is not loaded for them. |
+| Not checked yet | Linux, Windows, and a binary built on one OS running on another (T6) |
