@@ -11,8 +11,8 @@ Answers to SPEC §9.6. Fill in from real responses only.
 | 3 | Does `completion_tokens` already include reasoning tokens? | probe `max_tokens=60`: if completion_tokens ≤ 60 while reasoning_tokens > 0, reasoning is included → keep `reasoningSeparate=false` in `savantCost` | Yes. With a cap of 60, `completion_tokens` was 60 and `reasoning_tokens` was 38–60, so reasoning tokens are included. Keep `reasoningSeparate=false`. |
 | 4 | `max_tokens` vs `max_completion_tokens` accepted | probe lines `max_tokens=60` / `max_completion_tokens=60` (accepted or HTTP error) | Both are accepted (`finish_reason=length`, 60 tokens). |
 | 5 | Tool calling on `subq-savant-1.4` (savant-low worker) | probe "tool calling (savant-low)" — runs the real OpenAICompatWorker loop with one trivial tool | Works. The real savant-low loop called the tool once with `{"n":42}`, then replied `done` in 2 turns. |
-| 6 | (M2) Cached tokens count toward the 5M TPM limit? | watch for 429s on back-to-back warm calls | TODO (M2) |
-| 7 | (M2) TTFT / duration of cold and warm ~2M-token call | `calls/NNN-*.json` ttftMs / durationMs | TODO (M2) |
+| 6 | (M2) Cached tokens count toward the 5M TPM limit? | watch for 429s on back-to-back warm calls | No 429s seen. Lift (1.74M tokens) and red (1.75M tokens, 99.3% cached) ran back to back about 7 minutes apart. Back-to-back warm calls are still untested. |
+| 7 | (M2) TTFT / duration of cold and warm ~2M-token call | `calls/NNN-*.json` ttftMs / durationMs | Cold lift at 1,740,609 tokens, effort high: first token after 707 s, done at 859 s, $0.21. Warm red at 1,750,933 tokens (1,738,880 cached), effort high: first token after 267 s, done at 360 s, $0.03. |
 
 Non-streaming usage presence is also probed ("non-streaming usage"); if streaming never returns usage, set `SUBQ_STREAM=false`.
 
@@ -37,3 +37,14 @@ Cache key `submigrate-jmespath-py-go-708e82abfeab` · sha256 `708e82abfeab92e7�
 
 Reference pack: docs_corpus/go.md 6,001 · Go stdlib source (349 files) 937,899 · Go language spec 82,311.
 Estimates use bytes ÷ 3.6. The real `prompt_tokens` from the first Savant call (M2) is the number to quote; if it lands below 1.5M, the only relevant material left to add is more Go stdlib / source-language runtime reference.
+
+## M2 real run: jmespath.py → Go (2026-12-19, run `jmespath-py-go-20261219-101436`)
+
+| Call | Prompt tokens | Cached | Output (reasoning) | First token | Total time | Cost |
+|---|---|---|---|---|---|---|
+| 001 lift (cold) | 1,740,609 | 0% | 67,101 (51,239) | 707 s | 859 s | $0.208 |
+| 002 red (warm) | 1,750,933 | **99.3%** | 31,842 (20,929) | 267 s | 360 s | $0.035 |
+
+- The real token count is about 10% above the bytes ÷ 3.6 estimate (1,577,651). A better ratio for this mix is about 3.26 bytes per token.
+- A cold call this size waits about 12 minutes before the first token. Use long timeouts and show a "waiting for Savant" line in the CLI and Studio.
+- The cache works on the first try: the packed prefix is byte-identical between calls.

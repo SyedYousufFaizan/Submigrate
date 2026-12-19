@@ -10,7 +10,7 @@ It is built CLI-first in TypeScript (Bun). The web Studio is a view over the sam
 |---|---|---|
 | 0 PACK | Bundle tests, source, `git log -p` and target-language reference into one prompt prefix. The prefix is byte-identical between runs, so it caches. | ✅ working |
 | 1 LIFT | Savant reads everything once and writes a feature IR (modules, dependencies, behaviour contracts) plus test vectors | ✅ **ran for real** (numbers below) |
-| 2 RED | Stubs plus native tests in the target language. The project compiles with 0/N tests passing | ✅ code done, not yet run for real |
+| 2 RED | Stubs plus native tests in the target language. The project compiles with 0/N tests passing | ✅ **ran for real**: the Go project builds and 1/59 tests pass at the start |
 | 3 LOWER | Parallel workers per dependency wave, asking Savant through a `query_global_oracle` tool, with self-heal | 🟡 oracle, worker tools and work orders done; orchestrator not done |
 | 4 VERIFY | Run source and target oracles on the same vectors and compare them | ⬜ not started |
 
@@ -32,6 +32,12 @@ Two packs run at the same time give the same cache key and the same SHA-256 hash
 - **1,740,609 real prompt tokens** in one call (0% cached, since it was the first call), plus 67,101 output tokens, of which 51,239 were reasoning
 - Cost **$0.21**. First token after 707 s, finished at 859 s.
 - Result: **8 modules in 6 dependency waves** (errors, ast → lexer, functions → interpreter → parser → api → compliance) and **59 test vectors**, validated against the schema
+
+**Red: second Savant call, same prefix** (`submigrate red`)
+- **99.3% of the prompt came from cache** (1,738,880 of 1,750,933 tokens), so it cost **$0.03** instead of about $0.21
+- Savant wrote 17 Go files: 8 modules, each with a stub file and a test file. `go build` passes and **59 tests** run.
+- Starting score is **1/59**. The one test that passes only checks a version constant, which can't be stubbed. Everything else fails until workers write the code.
+- Total Savant spend so far for the whole run: **$0.24**
 
 **SubQ API check** (`submigrate ping --probe`): streaming usage works, cached and reasoning token fields are confirmed, and tool calling works. Details are in [`docs/API_NOTES.md`](docs/API_NOTES.md).
 
