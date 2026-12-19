@@ -16,6 +16,8 @@ import { openSavantSession, type SavantSession } from "./savant-session";
 
 export const VERIFY_ITERATIONS = 50;
 export const MAX_FIX_ROUNDS = 2;
+/** Each oracle runs this many times, one after the other; results come from the first run, timing is the median. */
+export const TIMING_RUNS = 3;
 const MAX_MISMATCHES_SHOWN = 10;
 
 export class VerifyError extends Error {
@@ -158,13 +160,29 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
     if (!build.ok) return { ok: false, failures: [{ which: "target", cmd: tc.buildCmd, output: build.output }] };
     const input = { iterations, vectors };
     say("running the original (" + src.language + ") and the migrated (" + tc.language + ") oracle on " + vectors.length + " vectors × " + iterations + " iterations");
-    const [s, t] = await Promise.all([
-      runner.runOracle(src.oracleCmd, input, { cwd: oracleDir, env: resolveEnv(src.env) }),
-      runner.runOracle(tc.oracleCmd, input, { cwd: ws }),
-    ]);
+    // One after the other, never in parallel: two oracles competing for the CPU distort the timing.
+    const runSource = () => runner.runOracle(src.oracleCmd, input, { cwd: oracleDir, env: resolveEnv(src.env) });
+    const runTarget = () => runner.runOracle(tc.oracleCmd, input, { cwd: ws });
+    const s = await runSource();
+    const t = await runTarget();
     if (!s.output) failures.push({ which: "source", cmd: src.oracleCmd, output: (s.error ?? "") + "\n" + s.stderr + "\n" + s.raw });
     if (!t.output) failures.push({ which: "target", cmd: tc.oracleCmd, output: (t.error ?? "") + "\n" + t.stderr + "\n" + t.raw });
     if (!s.output || !t.output) return { ok: false, failures };
+    const sTimes = [s.output.elapsedMs];
+    const tTimes = [t.output.elapsedMs];
+    for (let k = 1; k < TIMING_RUNS; k++) {
+      const s2 = await runSource();
+      const t2 = await runTarget();
+      if (s2.output) sTimes.push(s2.output.elapsedMs);
+      if (t2.output) tTimes.push(t2.output.elapsedMs);
+    }
+    const median = (xs: number[]): number => {
+      const v = [...xs].sort((a, b) => a - b);
+      return v.length % 2 === 1 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
+    };
+    s.output.elapsedMs = median(sTimes);
+    t.output.elapsedMs = median(tTimes);
+    say("timing (" + TIMING_RUNS + " runs each, median): source " + sTimes.map((x) => x.toFixed(1)).join("/") + " ms · target " + tTimes.map((x) => x.toFixed(1)).join("/") + " ms");
     const sById = new Map(s.output.results.map((r) => [r.id, r]));
     const tById = new Map(t.output.results.map((r) => [r.id, r]));
     const mismatches: Mismatch[] = [];

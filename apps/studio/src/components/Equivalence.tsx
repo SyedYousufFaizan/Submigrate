@@ -68,7 +68,7 @@ export function Equivalence({ view, ir, vectors, report }: EquivalenceProps): Re
               <b>{formatMs(targetMs)}</b>
             </div>
             <div className="eq-note">
-              {speedup !== undefined ? speedup.toFixed(1) + "× faster" : ""} · in-process timing{report ? " · " + report.timing.iterations + " iterations" : ""}
+              {speedup !== undefined ? (speedup >= 1 ? speedup.toFixed(1) + "× faster" : speedup > 0 ? (1 / speedup).toFixed(1) + "× slower" : "") : ""} · in-process timing{report ? " · " + report.timing.iterations + " iterations" : ""}
             </div>
           </div>
         )}

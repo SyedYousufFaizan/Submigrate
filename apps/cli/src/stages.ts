@@ -99,7 +99,7 @@ async function runOne(run: Run, stage: StageName, o: StageRunOpts): Promise<"gre
       const r = res.report;
       (o.log ?? console.log)(
         "verify finished: " + r.matched + "/" + r.vectors + " vectors match (" + r.parityPct + "%) · " + r.pair + " · source " + r.timing.sourceMs.toFixed(1) +
-          " ms vs target " + r.timing.targetMs.toFixed(1) + " ms (in-process, " + r.timing.iterations + " iterations) · " + r.timing.speedupX + "× ",
+          " ms vs target " + r.timing.targetMs.toFixed(1) + " ms (in-process, " + r.timing.iterations + " iterations, median of 3) · " + (r.timing.speedupX >= 1 ? r.timing.speedupX + "× faster" : "target is slower"),
       );
       return res.status;
     }

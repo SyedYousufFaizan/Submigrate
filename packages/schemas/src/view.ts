@@ -488,7 +488,7 @@ export function terminalLine(e: RunEvent, s?: ViewState): string | null {
       const round = p.round > 0 ? " (round " + p.round + ")" : "";
       return (
         label("VERIFY") + p.matched + "/" + p.vectors + " parity" + round + " · source " + formatMs(p.sourceMs) + " vs " + target + " " +
-        formatMs(p.targetMs) + " (in-process) · " + p.speedupX.toFixed(1) + "× faster"
+        formatMs(p.targetMs) + " (in-process) · " + (p.speedupX >= 1 ? p.speedupX.toFixed(1) + "× faster" : (p.speedupX > 0 ? (1 / p.speedupX).toFixed(1) + "× slower" : "no timing"))
       );
     }
     case "totals":
