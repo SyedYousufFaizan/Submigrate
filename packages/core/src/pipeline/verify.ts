@@ -83,7 +83,7 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
   const say = (message: string, level: "info" | "warn" = "info"): void => {
     void run.events.emit({ type: "log", payload: { level, message } }).catch(() => undefined);
   };
-  const runner = new ToolchainRunner(tc, ws, run.cfg.limits, { onCommand: (cmd) => say("$ " + cmd + "   (in workspace/)") });
+  const runner = new ToolchainRunner(tc, ws, run.cfg.limits, { onCommand: (cmd) => say("$ " + cmd) });
   let session = opts.session;
   const getSession = async (): Promise<SavantSession> => (session ??= await openSavantSession(run, { fetch: opts.fetch }));
 

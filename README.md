@@ -12,7 +12,7 @@ It is built CLI-first in TypeScript (Bun). The web Studio is a view over the sam
 | 1 LIFT | Savant reads everything once and writes a feature IR (modules, dependencies, behaviour contracts) plus test vectors | ✅ **ran for real** (numbers below) |
 | 2 RED | Stubs plus native tests in the target language. The project compiles with 0/N tests passing | ✅ **ran for real**: the Go project builds and 1/59 tests pass at the start |
 | 3 LOWER | Workers code each module wave by wave, ask Savant questions, fix their own build and test failures, escalate to Savant, and fall back to the best compiling version. Then the original project's data-driven test fixtures run against the new code, and Savant fixes what fails. | ✅ **ran for real**: **59/59 unit tests, and all 911 original test cases** |
-| 4 VERIFY | Run source and target oracles on the same vectors and compare them | ⬜ not started |
+| 4 VERIFY | Savant writes a small "oracle" program for the original and one for the migrated code. Both run the same test vectors; the results are compared and both are timed in-process. | ✅ **ran for real**: **59/59 vectors match, Go 2.6× faster than Python** |
 
 ## Real numbers so far (nothing faked)
 
@@ -43,6 +43,11 @@ Two packs run at the same time give the same cache key and the same SHA-256 hash
 - Workers asked Savant questions mid-task, for example "does `subexpression()` take a children list?". Each answer was 100% cached at $0.02, in about a minute.
 - Running `lower` again skips every green module and finishes in about 1 s.
 - **Original test fixtures:** the 59 unit tests passed, but they are a small sample. Savant found the original's 17 data-driven fixture files (911 JMESPath cases) and wrote a Go runner for them. SubMigrate copied the files in and ran them: 900/901 passed at first. One warm Savant fix call ($0.02) fixed `functions.go`, so now **all 911 original cases pass**. An independent harness that calls `Search()` directly confirms 902/902 compliance cases and 9/9 legacy cases. Earlier versions had two real bugs that the unit tests missed: `type()` registered as taking 0 arguments, and `sort([])` returning `null`. The fixture phase found and fixed both.
+**Verify: original vs migrated, side by side** (`submigrate verify`)
+- Savant wrote `oracle/submigrate_oracle_source.py`, which calls the original Python library and is kept in the run folder (never the source repo), and `cmd/submigrate_oracle/main.go`, which calls the Go port.
+- Both ran the 59 vectors from lift (searches, tokenizing and direct function calls), 50 iterations each. **59/59 results are identical**, including error categories.
+- Timing, inside each process (median of 3 runs, one oracle at a time): **Python 12.8 ms, Go 5.0 ms, so 2.6× faster**.
+- `git status` in the cloned source repo is still clean.
 - Total Savant spend for the whole run, from pack to 59/59: **$0.98** over 20 calls. That includes calls wasted while we found that Savant writes files in several formats.
 
 **SubQ API check** (`submigrate ping --probe`): streaming usage works, cached and reasoning token fields are confirmed, and tool calling works. Details are in [`docs/API_NOTES.md`](docs/API_NOTES.md).
@@ -58,6 +63,8 @@ bun run submigrate pack https://github.com/jmespath/jmespath.py --to go
 bun run submigrate lift <runId>
 bun run submigrate red <runId>
 bun run submigrate lower <runId>           # workers write the code until the tests pass
+bun run submigrate verify <runId>          # original vs migrated on the same inputs, compared and timed
+bun run submigrate export <runId> --out ./result
 bun run submigrate ask <runId> "how does the lexer handle raw strings?"
 bun run studio:build && bun run submigrate studio --runs-dir fixtures --run demo-run
 ```
@@ -74,4 +81,4 @@ The Studio's `demo-run` is **sample data marked FIXTURE**, used to build the UI.
 
 ## Tests
 
-`bun run typecheck && bun test` gives 256 passing tests. They use real captured Go and Cargo output for the test parsers, and fake HTTP for the model clients.
+`bun run typecheck && bun test` gives 293 passing tests. They use real captured Go and Cargo output for the test parsers, and fake HTTP for the model clients.

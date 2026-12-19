@@ -75,3 +75,13 @@ Estimates use bytes ÷ 3.6. The real `prompt_tokens` from the first Savant call 
 
 - **The first runner compared values "the Python way"**, so a Go nil list counted as `[]`. The prompt now asks for a JSON round trip ("what a user sees"), and that caught `sort([])` returning `null`.
 - **The runner skips the 10 benchmark cases that also have a result** (Python runs those). An independent `Search()` harness passes all 911 unique cases. Python's own suite counts 920 because it walks `tests/legacy` twice.
+
+## M4 real run: VERIFY (same run, 17:04–17:18 IST)
+
+| Call | Effort | Cached | Total time | Cost | Result |
+|---|---|---|---|---|---|
+| oracles (both oracle programs) | low | **0%** (about 35 min after the last low-effort call) | 335 s | $0.19 | both programs worked on the first try, with no heal |
+
+- **The cache can expire within 35 minutes.** An earlier gap of about 2 h was also cold. Plan for runs that pause more than about 30 minutes to start cold again.
+- **Timing pitfall:** the first verify ran both oracles at the same time, and Go looked 0.86× (slower). Run one after the other, they measure Python 12.7–12.8 ms and Go 4.6–5.1 ms for 59 vectors × 50 iterations, so 2.6×. Verify now runs them in sequence, 3 times each, and reports the median.
+- Total Savant spend for the whole jmespath run, pack → lift → red → lower → fixtures → verify: **$1.26 over 25 calls**.
