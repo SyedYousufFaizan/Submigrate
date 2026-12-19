@@ -1,13 +1,13 @@
 /** @jsxImportSource @opentui/react */
 // The event feed: one line per important event (the CLI's terminalLine() text). Sticks to the newest line
 // until the reader scrolls up; then it holds their place.
-import { moduleSummary, visibleFeed, type Layout } from "../model";
+import { feedEntries, moduleSummary, visibleFeed, type Layout } from "../model";
 import type { Snapshot } from "../store";
 import type { Palette } from "../theme";
 
 export function Feed({ snap, layout, palette }: { snap: Snapshot; layout: Layout; palette: Palette }) {
   const focused = snap.ui.focus === "feed";
-  const { lines, offset } = visibleFeed(snap.view, snap.ui.feedOffset, layout.feedRows, layout.feedCols);
+  const { lines, offset } = visibleFeed(feedEntries(snap.view, snap.notes, layout.feedCols), snap.ui.feedOffset, layout.feedRows, layout.feedCols);
   let title = " FEED ";
   if (offset > 0) title = " FEED · scrolled up " + offset + " · End to follow ";
   else if (!layout.showSide) {

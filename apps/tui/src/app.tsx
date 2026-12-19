@@ -1,14 +1,19 @@
 /** @jsxImportSource @opentui/react */
-// The screen: with a store it is the run viewer (header, KPI bar, feed, module list, status and key hints);
-// without one it is a small start screen.
+// The screen: with a store it is the run viewer (header, KPI bar, feed, module list, status and key hints); with a
+// controller it also has the input bar and the cost question, and the keys that drive the app. Without either it is a small start screen.
 import { CliRenderEvents } from "@opentui/core";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ConfirmDialog } from "./components/confirm-dialog";
 import { Feed } from "./components/feed";
 import { Header } from "./components/header";
+import { InputBar } from "./components/input-bar";
 import { KpiBar } from "./components/kpi-bar";
 import { ModuleList } from "./components/module-list";
 import { Footer, StatusBar } from "./components/status-bar";
+import type { Controller } from "./controller";
+import { InputModel } from "./input-model";
+import { createCtrlC } from "./keys";
 import { computeLayout, MIN_HEIGHT, MIN_WIDTH } from "./model";
 import type { ReplayControls } from "./replay";
 import { SPEEDS, type TuiStore } from "./store";
@@ -21,13 +26,22 @@ export interface AppProps {
   onQuit: () => void;
   /** The run to show. Without it the app shows the start screen. */
   store?: TuiStore;
-  /** Present while a replay is running: space and 1-4 control it. */
+  /** Present while a replay is running: space and 1-4 control it. (With a controller, the controller's replay is used.) */
   replay?: ReplayControls;
+  /** Makes it the interactive app: input bar, commands, cost question. It owns the store. */
+  controller?: Controller;
+  /** The input bar's text and history (tests pass their own). */
+  input?: InputModel;
+  /** Milliseconds since the epoch, for the Ctrl-C double press (tests move time by hand). */
+  now?: () => number;
   /** Start screen text when there is no run. */
   message?: string;
 }
 
 export function App(props: AppProps) {
+  if (props.controller) {
+    return <RunScreen store={props.controller.store} controller={props.controller} {...(props.input ? { input: props.input } : {})} {...(props.now ? { now: props.now } : {})} onQuit={props.onQuit} />;
+  }
   if (props.store) return <RunScreen store={props.store} {...(props.replay ? { replay: props.replay } : {})} onQuit={props.onQuit} />;
   return <StartScreen version={props.version} message={props.message ?? NO_RUN_MESSAGE} onQuit={props.onQuit} />;
 }
@@ -65,24 +79,92 @@ function StartScreen({ version, message, onQuit }: { version: string; message: s
   );
 }
 
-function RunScreen({ store, replay, onQuit }: { store: TuiStore; replay?: ReplayControls; onQuit: () => void }) {
+function RunScreen({ store, replay, controller, input, now, onQuit }: { store: TuiStore; replay?: ReplayControls; controller?: Controller; input?: InputModel; now?: () => number; onQuit: () => void }) {
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const { width, height } = useTerminalDimensions();
   const palette = paletteFor(useThemeMode());
-  const layout = computeLayout(width, height);
+  const layout = computeLayout(width, height, { input: controller !== undefined });
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+  // The app's own lines wrap to the feed's width, so the store needs to know it (for scrolling).
+  useEffect(() => {
+    store.setFeedCols(layout.feedCols);
+  }, [store, layout.feedCols]);
+  const model = useMemo(() => input ?? new InputModel(), [input]);
+  const ctrlC = useMemo(
+    () =>
+      createCtrlC({
+        isBusy: () => controller?.isBusy() ?? false,
+        cancel: () => controller?.cancel(),
+        quit: onQuit,
+        now: now ?? Date.now,
+        setNotice: (text) => store.setSession({ notice: text }),
+        later: (fn, ms) => {
+          setTimeout(fn, ms);
+        },
+      }),
+    [controller, store, onQuit, now],
+  );
 
   useKeyboard((key) => {
-    if (key.name === "q" || (key.ctrl && key.name === "c")) return onQuit();
     const l = layoutRef.current;
-    if (key.name === "tab") return store.cycleFocus(l.showSide);
+    if (key.ctrl && key.name === "c") {
+      key.preventDefault();
+      return controller ? ctrlC.press() : onQuit();
+    }
+    const ui = store.getSnapshot().ui;
+    if (controller) {
+      // A question is open: only its answers count.
+      if (ui.dialog) {
+        key.preventDefault();
+        if (key.name === "y" || key.name === "return" || key.name === "enter") controller.answerDialog(true);
+        else if (key.name === "n" || key.name === "escape") controller.answerDialog(false);
+        return;
+      }
+      if (key.name === "escape") {
+        key.preventDefault();
+        return store.setFocus("input");
+      }
+      if (key.name === "tab") {
+        key.preventDefault();
+        return store.cycleFocus(l.showSide, { input: true, reverse: key.shift });
+      }
+      if (ui.focus === "input") {
+        // Everything else is typing; only these keys are the app's.
+        if (key.name === "up") {
+          key.preventDefault();
+          return model.up();
+        }
+        if (key.name === "down") {
+          key.preventDefault();
+          return model.down();
+        }
+        if (key.name === "pageup" || key.name === "pagedown") {
+          key.preventDefault();
+          return store.scrollFeed(key.name === "pageup" ? Math.max(1, l.feedRows - 1) : -Math.max(1, l.feedRows - 1), l.feedRows);
+        }
+        if (key.sequence === "?" && model.getSnapshot() === "") {
+          key.preventDefault();
+          return void controller.dispatch("/help");
+        }
+        return;
+      }
+      if (key.sequence === "/" && !key.ctrl && !key.meta) {
+        key.preventDefault();
+        model.insert("/");
+        return store.setFocus("input");
+      }
+      if (key.name === "q" && !key.ctrl && !key.meta) return onQuit();
+    } else {
+      if (key.name === "q") return onQuit();
+      if (key.name === "tab") return store.cycleFocus(l.showSide);
+    }
     if (key.ctrl || key.meta) return;
-    if (key.name === "space") return replay?.toggle();
+    const rc = controller ? controller.replayControls() : replay;
+    if (key.name === "space") return rc?.toggle();
     const n = Number(key.name);
-    if (Number.isInteger(n) && n >= 1 && n <= SPEEDS.length) return replay?.setSpeed(SPEEDS[n - 1] as (typeof SPEEDS)[number]);
-    const focus = store.getSnapshot().ui.focus;
-    if (focus === "modules") {
+    if (Number.isInteger(n) && n >= 1 && n <= SPEEDS.length) return rc?.setSpeed(SPEEDS[n - 1] as (typeof SPEEDS)[number]);
+    if (ui.focus === "modules") {
       if (key.name === "up") store.moveSelection(-1);
       else if (key.name === "down") store.moveSelection(1);
       else if (key.name === "home") store.moveSelection(-1e9);
@@ -101,7 +183,7 @@ function RunScreen({ store, replay, onQuit }: { store: TuiStore; replay?: Replay
   if (layout.tooSmall) {
     return (
       <box style={{ flexGrow: 1, justifyContent: "center", alignItems: "center" }}>
-        <text fg={palette.warn}>{"terminal too small: need " + MIN_WIDTH + "×" + MIN_HEIGHT + " (80×24 recommended)"}</text>
+        <text fg={palette.warn}>{"terminal too small: need " + MIN_WIDTH + "×" + (MIN_HEIGHT + (controller ? 3 : 0)) + " (80×24 recommended)"}</text>
       </box>
     );
   }
@@ -110,11 +192,22 @@ function RunScreen({ store, replay, onQuit }: { store: TuiStore; replay?: Replay
       <Header snap={snap} width={width} palette={palette} />
       <KpiBar snap={snap} width={width} palette={palette} />
       <box style={{ flexDirection: "row", height: layout.bodyHeight, flexShrink: 0 }}>
-        <Feed snap={snap} layout={layout} palette={palette} />
+        {snap.ui.dialog ? <ConfirmDialog dialog={snap.ui.dialog} layout={layout} palette={palette} /> : <Feed snap={snap} layout={layout} palette={palette} />}
         {layout.showSide ? <ModuleList snap={snap} layout={layout} palette={palette} /> : null}
       </box>
+      {controller ? (
+        <InputBar
+          model={model}
+          focused={snap.ui.focus === "input" && !snap.ui.dialog}
+          palette={palette}
+          onSubmit={(v) => {
+            const line = model.submit(v);
+            if (line !== "") void controller.dispatch(line);
+          }}
+        />
+      ) : null}
       <StatusBar snap={snap} width={width} palette={palette} />
-      <Footer snap={snap} width={width} palette={palette} />
+      <Footer snap={snap} width={width} palette={palette} input={controller !== undefined} />
     </box>
   );
 }

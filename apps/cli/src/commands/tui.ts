@@ -1,6 +1,21 @@
 import type { Command } from "commander";
 import { fail, getConfig } from "../context";
 
+/**
+ * `submigrate` with no command, in a terminal, without --json or --yes, opens the terminal app on the newest run that has
+ * not finished (or its start screen). Returns false when it did not: the normal command line takes over, so scripts and
+ * pipes get the help text as before.
+ */
+export async function openTuiIfBare(program: Command): Promise<boolean> {
+  const { operands, unknown } = program.parseOptions(process.argv.slice(2));
+  if (operands.length > 0 || unknown.length > 0) return false;
+  const g = program.opts() as { json?: boolean; yes?: boolean };
+  if (!process.stdin.isTTY || !process.stdout.isTTY || g.json || g.yes) return false;
+  const { startTui } = await import("@submigrate/tui");
+  await startTui({ config: getConfig(program), pick: "unfinished" });
+  return true;
+}
+
 export function register(program: Command): void {
   program
     .command("tui [runId]")
@@ -14,7 +29,7 @@ export function register(program: Command): void {
       const speed = parseSpeed(opts.speed);
       if (opts.speed !== undefined && speed === undefined) fail('--speed must be 1, 5, 20 or instant (got "' + opts.speed + '")', 2);
       await startTui({
-        runsDir: getConfig(cmd).runsDir,
+        config: getConfig(cmd),
         ...(runId !== undefined ? { runId } : {}),
         ...(opts.replay ? { replay: true } : {}),
         ...(speed !== undefined ? { speed } : {}),

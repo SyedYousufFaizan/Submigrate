@@ -3,14 +3,16 @@
 import { STAGES, type StageName } from "@submigrate/schemas";
 import { formatInt, formatUsd, kpis, type ViewModule, type ViewState } from "@submigrate/schemas/view";
 import { projectName } from "./runs";
-import { orderedModules, type Snapshot } from "./store";
+import { orderedModules, type DialogState, type Note, type Snapshot } from "./store";
 import { speedLabel } from "./replay";
-import { clamp, clipText, fitRow, seg, segsLen, type Seg, type Tone } from "./text";
+import { clamp, clipText, fitRow, seg, segsLen, wrapLine, wrapText, type Seg, type Tone } from "./text";
 
 // ───────────────────────── layout ─────────────────────────
 
 /** Rows used by everything except the feed and the side panel: header, KPI bar, replay status, key hints. */
 export const CHROME_ROWS = 4;
+/** The input bar: a bordered box with one line of text. */
+export const INPUT_ROWS = 3;
 /** The side panel is hidden below this many columns (TUI_PLAN §5.1). */
 export const SIDE_PANEL_MIN_WIDTH = 100;
 export const MIN_WIDTH = 40;
@@ -18,6 +20,8 @@ export const MIN_HEIGHT = 8;
 
 export interface Layout {
   tooSmall: boolean;
+  /** The input bar is part of the screen (the app has a controller). */
+  withInput: boolean;
   showSide: boolean;
   sideWidth: number;
   /** Outer width of the feed box (border included). */
@@ -33,13 +37,15 @@ export interface Layout {
   sideCols: number;
 }
 
-export function computeLayout(width: number, height: number): Layout {
+export function computeLayout(width: number, height: number, opts: { input?: boolean } = {}): Layout {
+  const withInput = opts.input === true;
   const showSide = width >= SIDE_PANEL_MIN_WIDTH;
   const sideWidth = showSide ? clamp(Math.round(width * 0.28), 30, 44) : 0;
   const feedWidth = width - sideWidth;
-  const bodyHeight = Math.max(3, height - CHROME_ROWS);
+  const bodyHeight = Math.max(3, height - CHROME_ROWS - (withInput ? INPUT_ROWS : 0));
   return {
-    tooSmall: width < MIN_WIDTH || height < MIN_HEIGHT,
+    tooSmall: width < MIN_WIDTH || height < MIN_HEIGHT + (withInput ? INPUT_ROWS : 0),
+    withInput,
     showSide,
     sideWidth,
     feedWidth,
@@ -176,40 +182,54 @@ export function kpiSegs(snap: Snapshot, width: number): Seg[] {
 
 export function statusSegs(snap: Snapshot, width: number): Seg[] {
   const r = snap.ui.replay;
+  const s = snap.session;
   const left: Seg[] = [];
-  if (r.active) {
+  if (s.quitting) {
+    left.push(seg(" quitting…", "warn", true));
+  } else if (s.running !== null) {
+    left.push(seg(" ● live", "accent", true), seg(" · ", "dim"), seg(s.cancelling ? s.running + " · cancelling…" : s.running, s.cancelling ? "warn" : "text"));
+  } else if (r.active) {
     if (r.done) left.push(seg(" ✓ replay finished", "ok"));
     else if (r.paused) left.push(seg(" ❚❚ paused", "warn", true));
     else left.push(seg(" ▶ replay " + speedLabel(r.speed), "accent", true));
     if (!r.done && r.paused) left.push(seg(" at " + speedLabel(r.speed), "dim"));
     left.push(seg(" · ", "dim"), seg(r.position + "/" + r.total + " events"));
+  } else if (s.mode === "attached") {
+    left.push(seg(" ◉ attached", "info", true), seg(" · ", "dim"), seg("following a run that another process drives · " + snap.meta.eventCount + " events"));
   } else {
-    left.push(seg(" loaded ", "dim"), seg(snap.meta.eventCount + " events"));
+    left.push(seg(" " + s.mode + " · ", "dim"), seg("loaded ", "dim"), seg(snap.meta.eventCount + " events"));
   }
+  if (s.notice) left.push(seg(" · ", "dim"), seg(s.notice, "warn"));
   if (snap.meta.skippedLines > 0) left.push(seg(" · ", "dim"), seg(snap.meta.skippedLines + " unreadable line" + (snap.meta.skippedLines === 1 ? "" : "s") + " skipped", "warn"));
   const id = snap.run.runId;
   const right = id ? [seg(clipText(id, Math.max(12, Math.floor(width / 2))), "dim"), seg(" ")] : [];
   return fitRow(left, right, width);
 }
 
-export function hintLine(snap: Snapshot, width: number): string {
-  const { ui } = snap;
+export function hintLine(snap: Snapshot, width: number, opts: { input?: boolean } = {}): string {
+  const { ui, session } = snap;
   const optional: string[] = [];
-  if (ui.replay.active && !ui.replay.done) optional.push("space pause/resume", "1-4 speed (1× 5× 20× instant)");
-  optional.push(ui.focus === "feed" ? "↑↓ PgUp PgDn scroll" : "↑↓ select module");
-  if (ui.focus === "feed" && ui.feedOffset > 0) optional.push("End follow");
-  optional.push("tab switch panel");
-  const quit = "q quit";
+  let tail = "q quit";
+  if (opts.input && ui.focus === "input") {
+    optional.push("⏎ send", "↑↓ history", "tab panels", "/help");
+    tail = session.running !== null ? "ctrl-c cancel run" : "ctrl-c quit";
+  } else {
+    if (ui.replay.active && !ui.replay.done) optional.push("space pause/resume", "1-4 speed (1× 5× 20× instant)");
+    optional.push(ui.focus === "modules" ? "↑↓ select module" : "↑↓ PgUp PgDn scroll");
+    if (ui.focus === "feed" && ui.feedOffset > 0) optional.push("End follow");
+    optional.push(opts.input ? "tab next panel · esc input" : "tab switch panel");
+    if (session.running !== null && opts.input) optional.push("ctrl-c cancel run");
+  }
   const room = width - 1;
-  // "q quit" always stays; the other hints are dropped from the end until the line fits.
-  while (optional.length > 0 && [...optional, quit].join(" · ").length > room) optional.pop();
-  return " " + clipText([...optional, quit].join(" · "), room);
+  // The last hint always stays; the other hints are dropped from the end until the line fits.
+  while (optional.length > 0 && [...optional, tail].join(" · ").length > room) optional.pop();
+  return " " + clipText([...optional, tail].join(" · "), room);
 }
 
 // ───────────────────────── feed ─────────────────────────
 
 export interface FeedLine {
-  key: number;
+  key: string;
   text: string;
   tone: Tone;
 }
@@ -226,16 +246,30 @@ function toneOfLine(level: "info" | "warn" | "error", text: string): Tone {
   return "text";
 }
 
-/** The feed lines on screen: the newest `rows` lines, or the lines `feedOffset` back from them. Each is clipped to `cols`. */
-export function visibleFeed(view: ViewState, feedOffset: number, rows: number, cols: number): { lines: FeedLine[]; offset: number } {
-  const all = view.terminal;
-  const offset = clamp(feedOffset, 0, Math.max(0, all.length - rows));
-  const end = all.length - offset;
-  const start = Math.max(0, end - rows);
-  return {
-    offset,
-    lines: all.slice(start, end).map((e) => ({ key: e.seq, text: clipText(e.text, cols), tone: toneOfLine(e.level, e.text) })),
+/**
+ * Every line of the feed in order: the run's own lines (from its events) with the app's notes placed where they were said.
+ * Notes longer than `cols` wrap onto more lines (the run's own lines are cut by visibleFeed instead).
+ */
+export function feedEntries(view: ViewState, notes: readonly Note[], cols = 0): FeedLine[] {
+  const out: FeedLine[] = [];
+  let n = 0;
+  const takeNote = (note: Note): void => {
+    wrapLine(note.text, cols).forEach((text, i) => out.push({ key: "n" + note.id + "." + i, text, tone: note.tone }));
   };
+  for (const e of view.terminal) {
+    while (n < notes.length && notes[n]!.afterSeq < e.seq) takeNote(notes[n++]!);
+    out.push({ key: "e" + e.seq, text: e.text, tone: toneOfLine(e.level, e.text) });
+  }
+  while (n < notes.length) takeNote(notes[n++]!);
+  return out;
+}
+
+/** The feed lines on screen: the newest `rows` lines, or the lines `feedOffset` back from them. Each is clipped to `cols`. */
+export function visibleFeed(entries: readonly FeedLine[], feedOffset: number, rows: number, cols: number): { lines: FeedLine[]; offset: number } {
+  const offset = clamp(feedOffset, 0, Math.max(0, entries.length - rows));
+  const end = entries.length - offset;
+  const start = Math.max(0, end - rows);
+  return { offset, lines: entries.slice(start, end).map((e) => ({ key: e.key, text: clipText(e.text, cols), tone: e.tone })) };
 }
 
 // ───────────────────────── modules ─────────────────────────
@@ -313,4 +347,64 @@ export function moduleSummary(view: ViewState): string {
   const total = c.ok + c.work + c.wait + c.bad;
   if (total === 0) return "";
   return [c.ok && c.ok + "✓", c.work && c.work + "●", c.wait && c.wait + "○", c.bad && c.bad + "✗"].filter(Boolean).join(" ");
+}
+
+// ───────────────────────── /status ─────────────────────────
+
+const STAGE_ICON: Record<string, string> = { done: "✓", running: "●", failed: "✗", skipped: "–", pending: "○" };
+
+/** The lines /status puts in the feed: run, stages, modules, numbers, what the app is doing. */
+export function statusReport(snap: Snapshot): string[] {
+  const { view, session, run } = snap;
+  if (snap.meta.eventCount === 0 && run.runId === undefined) return ["no run open: /migrate <repo> --to <lang> starts one, /runs lists earlier ones"];
+  const k = kpis(view);
+  const lines: string[] = [];
+  lines.push("run " + (run.runId ?? view.runId ?? "?") + " · " + pairText(snap) + (snap.meta.started ? " · worker " + snap.meta.started.worker : ""));
+  lines.push(
+    "stages  " +
+      STAGES.map((st) => {
+        const s = view.stages[st];
+        return st + " " + (STAGE_ICON[s.status] ?? "?") + (s.durationMs !== undefined ? " " + formatElapsed(s.durationMs) : "");
+      }).join(" · "),
+  );
+  const mods = orderedModules(view);
+  if (mods.length > 0) {
+    const counts = new Map<string, number>();
+    for (const m of mods) counts.set(m.status, (counts.get(m.status) ?? 0) + 1);
+    lines.push("modules " + mods.length + ": " + [...counts].map(([s, n]) => n + " " + s).join(" · "));
+  }
+  const parts: string[] = [];
+  if (k.tests) parts.push("tests " + k.tests.passed + "/" + k.tests.total);
+  if (view.totals.fixtures) parts.push("fixtures " + formatInt(view.totals.fixtures.passed) + "/" + formatInt(view.totals.fixtures.total));
+  if (k.parity) parts.push("parity " + k.parity.matched + "/" + k.parity.total);
+  if (k.speedupX !== null) parts.push("speedup " + formatSpeedup(k.speedupX));
+  if (parts.length > 0) lines.push(parts.join(" · "));
+  const cache = k.cacheHitWarmPct === null ? "" : " · cache " + Math.round(k.cacheHitWarmPct) + "%";
+  lines.push("Savant " + formatUsd(k.savantCostUsd) + " · " + view.totals.savant.calls + " calls" + cache + " · worked " + formatElapsed(elapsedMs(snap)));
+  if (view.finished) lines.push("run finished: " + view.finished);
+  const what = session.running !== null ? "running " + session.running + (session.cancelling ? " (cancelling)" : "") : session.mode === "attached" ? "another process is running this run" : "nothing running here";
+  lines.push("mode " + session.mode + " · " + what);
+  return lines;
+}
+
+// ───────────────────────── confirm dialog ─────────────────────────
+
+export interface DialogLine {
+  text: string;
+  tone: Tone;
+  bold?: boolean;
+}
+
+/** The question as rows of text that fit `cols` × `rows`: title, details, warnings, then the key hint (always last). Long text is cut with "…". */
+export function dialogLines(d: DialogState, cols: number, rows: number): DialogLine[] {
+  const head: DialogLine[] = wrapText(d.title, cols).map((text) => ({ text, tone: "accent" as Tone, bold: true }));
+  const body: DialogLine[] = [
+    ...d.lines.flatMap((l) => wrapText(l, cols).map((text) => ({ text, tone: "text" as Tone }))),
+    ...d.warnings.flatMap((l) => wrapText("⚠ " + l, cols).map((text) => ({ text, tone: "warn" as Tone }))),
+  ];
+  const hint: DialogLine = { text: clipText(d.hint, cols), tone: "dim" };
+  const room = Math.max(0, rows - head.length - 3); // a blank row under the title, one above the hint, and the hint itself
+  const shown = body.length > room ? [...body.slice(0, Math.max(0, room - 1)), { text: "…", tone: "dim" as Tone }] : body;
+  const blank: DialogLine = { text: "", tone: "text" };
+  return [...head, blank, ...shown, blank, hint].slice(0, Math.max(rows, 1));
 }

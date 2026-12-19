@@ -214,7 +214,7 @@ Each step ends with a gate. Commit and push after each step, following `CLAUDE.m
 
 **Gate:** `bun test` is green. A recorded `lower` and `verify` on the toy test language produce the same CLI output as before the refactor.
 
-### T3: Live runs from the TUI
+### T3: Live runs from the TUI ✅ done 2026-12-19
 - `commands.ts` with full parsing and error messages; the controller's live and attach paths; ConfirmDialog; `/cancel`; Ctrl-C handling; the review pause through `onReview`.
 - `submigrate` with no arguments opens the TUI (4.6).
 

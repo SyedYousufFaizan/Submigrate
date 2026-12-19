@@ -98,6 +98,30 @@ export function pickWorker(env: Env): WorkerSpec {
   }
 }
 
+/** `--worker kind[:model]` → WorkerSpec (shared by the CLI's `run --worker` and the TUI's `/migrate --worker`). Throws ConfigError on an unknown kind or a missing model. */
+export function parseWorker(spec: string, current: WorkerSpec): WorkerSpec {
+  const i = spec.indexOf(":");
+  const kind = (i < 0 ? spec : spec.slice(0, i)).trim().toLowerCase();
+  const model = i < 0 ? "" : spec.slice(i + 1).trim();
+  switch (kind) {
+    case "claude":
+      return { kind: "claude", model: model || "claude-opus-5-5", effort: current.kind === "claude" ? current.effort : "high" };
+    case "openai": {
+      if (!model) throw new ConfigError("--worker openai needs a model: --worker openai:<model>");
+      return current.kind === "openai" && current.baseURL ? { kind: "openai", model, baseURL: current.baseURL } : { kind: "openai", model };
+    }
+    case "gemini":
+      if (!model) throw new ConfigError("--worker gemini needs a model: --worker gemini:<model>");
+      return { kind: "gemini", model };
+    case "savant-low":
+      return { kind: "savant-low" };
+    case "savant":
+      return { kind: "savant" };
+    default:
+      throw new ConfigError("unknown worker '" + kind + "' (use claude[:model], openai:<model>, gemini:<model>, savant or savant-low)");
+  }
+}
+
 export function workerLabel(w: WorkerSpec): string {
   return w.kind === "savant-low" || w.kind === "savant" ? w.kind : w.kind + ":" + w.model;
 }

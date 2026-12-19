@@ -11,7 +11,7 @@ import { register as registerLower } from "./commands/lower";
 import { register as registerAsk } from "./commands/ask";
 import { register as registerVerify } from "./commands/verify";
 import { register as registerExport } from "./commands/export";
-import { register as registerTui } from "./commands/tui";
+import { openTuiIfBare, register as registerTui } from "./commands/tui";
 import { register as registerResume } from "./commands/resume";
 import { register as registerStatus } from "./commands/status";
 import { register as registerRun } from "./commands/run";
@@ -41,7 +41,11 @@ registerResume(program);
 registerStatus(program);
 registerPending(program);
 
-program.parseAsync(process.argv).catch((err: unknown) => {
+(async () => {
+  // No command, in a terminal: the interactive app. Anything else (a command, --help, a pipe) goes through commander as before.
+  if (await openTuiIfBare(program)) return;
+  await program.parseAsync(process.argv);
+})().catch((err: unknown) => {
   const msg = redactError(err);
   console.error("error: " + msg);
   process.exit(err instanceof Error && err.name === "ConfigError" ? 3 : 1);
