@@ -5,6 +5,11 @@ import { register as registerPing } from "./commands/ping";
 import { register as registerToolchains } from "./commands/toolchains";
 import { register as registerPack } from "./commands/pack";
 import { register as registerStudio } from "./commands/studio";
+import { register as registerLift } from "./commands/lift";
+import { register as registerRed } from "./commands/red";
+import { register as registerResume } from "./commands/resume";
+import { register as registerStatus } from "./commands/status";
+import { register as registerRun } from "./commands/run";
 import { register as registerPending } from "./commands/pending";
 
 const program = new Command("submigrate")
@@ -19,6 +24,11 @@ registerPing(program);
 registerToolchains(program);
 registerPack(program);
 registerStudio(program);
+registerRun(program);
+registerLift(program);
+registerRed(program);
+registerResume(program);
+registerStatus(program);
 registerPending(program);
 
 program.parseAsync(process.argv).catch((err: unknown) => {

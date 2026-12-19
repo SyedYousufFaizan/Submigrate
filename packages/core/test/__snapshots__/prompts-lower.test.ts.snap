@@ -1,0 +1,59 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`workOrderText has every SPEC §14.6 section in order 1`] = `
+"# Work order: module add — Addition (wave 2)
+
+## Goal
+Implement demo/add.go so the tests in demo/add_test.go pass and behavior matches the original lib/util.py.
+
+## You may write
+- demo/add.go
+
+## Public API (locked — keep exactly)
+\`\`\`
+func Add(a, b int) int
+\`\`\`
+
+## Shared types (locked)
+### Result (demo/types.go)
+\`\`\`
+type Result struct{}
+\`\`\`
+
+## Behavior rules
+- Add is commutative
+
+## Edge cases from human tests
+- Add(-1, 1) == 0
+
+## Git history hazards
+- abc123: overflow
+
+## Untested behaviors to preserve
+- empty sum is 0
+
+## Cross-language notes
+- ints differ
+
+## Dependencies (already implemented — read them with read_file)
+- base: demo/base.go — func Base() int
+
+## Current stub
+### demo/add.go
+\`\`\`
+package demo
+\`\`\`
+
+## Tests you must pass (read-only)
+### demo/add_test.go
+\`\`\`
+package demo
+\`\`\`
+
+## Original source
+### lib/util.py
+\`\`\`
+def add(): pass
+\`\`\`
+"
+`;

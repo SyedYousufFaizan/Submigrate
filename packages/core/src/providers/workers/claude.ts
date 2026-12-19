@@ -44,6 +44,7 @@ export class ClaudeWorker implements WorkerClient {
   async send(conv: WorkerConversation, userText: string, opts: WorkerSendOptions): Promise<WorkerSendResult> {
     const messages = conv.messages as Anthropic.Beta.BetaMessageParam[];
     messages.push({ role: "user", content: userText });
+    opts.onMessage?.(messages[messages.length - 1]);
 
     const tools: Anthropic.Beta.BetaTool[] = conv.tools.map((t) => ({
       name: t.name,
@@ -99,7 +100,10 @@ export class ClaudeWorker implements WorkerClient {
 
       // A refusal can cut a tool_use off mid-input: never run that turn's tools.
       if (stopReason === "refusal") {
-        if (toolUses.length === 0) messages.push({ role: "assistant", content: message.content });
+        if (toolUses.length === 0) {
+          messages.push({ role: "assistant", content: message.content });
+          opts.onMessage?.(messages[messages.length - 1]);
+        }
         finalText = text;
         break;
       }
@@ -110,6 +114,7 @@ export class ClaudeWorker implements WorkerClient {
 
       // Append the full content (thinking blocks included) unchanged.
       messages.push({ role: "assistant", content: message.content });
+      opts.onMessage?.(messages[messages.length - 1]);
 
       if (stopReason === "pause_turn") continue;
       if (toolUses.length === 0) {
@@ -124,6 +129,7 @@ export class ClaudeWorker implements WorkerClient {
         results.push({ type: "tool_result", tool_use_id: call.id, content: r.content, ...(r.isError ? { is_error: true } : {}) });
       }
       messages.push({ role: "user", content: results });
+      opts.onMessage?.(messages[messages.length - 1]);
       finalText = text;
       stopReason = "max_turns";
     }

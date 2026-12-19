@@ -1,0 +1,210 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`liftTask snapshot (Go preset, python source) 1`] = `
+"TASK: LIFT
+Plan the migration of the repository in the archive from python to go.
+Do not write implementation code yet. Output ONE JSON object with this shape:
+{
+  "schemaVersion": 1,
+  "projectName": string,
+  "summary": string,                       // 2–5 sentences: what the library does
+  "sourceLanguage": string,
+  "targetLanguage": string,
+  "targetFramework"?: string,
+  "packageName": string,                   // target package / crate / module name (short, lowercase)
+  "sourceToolchain": {                     // how to run a small program that calls the ORIGINAL library
+    "language": string,
+    "oracleFile": string,                  // file name inside the oracle folder, e.g. "submigrate_oracle_source.py"
+    "oracleCmd": string,                   // run with the oracle folder as cwd; plain command, no shell syntax, e.g. "python3 submigrate_oracle_source.py"
+    "env"?: { [name: string]: string }     // e.g. { "PYTHONPATH": "<sourceDir>" } — <sourceDir> is replaced by the repo folder
+  },
+  "targetToolchain": { "language": string },   // a preset (below) supplies everything else — write only the language
+  "features": [{ "id": string, "title": string, "description": string, "evidence": string[] }],   // evidence = file:line, test names
+  "crossLanguageShiftNotes": string[],     // e.g. "dynamic dict nodes → tagged struct ASTNode"
+  "globalTypes": [{ "name": string, "targetPath": string, "definition": string, "notes"?: string }],   // shared types, complete declarations
+  "modules": [{
+    "id": string,                          // unique, [a-z0-9_-]+
+    "title": string,
+    "targetPath": string,                  // relative to the workspace
+    "testPath": string,                    // relative to the workspace
+    "testNamePrefix": string,              // every test in testPath starts with this, e.g. "TestLexer"
+    "sourceFiles": string[],               // original files this module replaces
+    "dependsOn": string[],                 // module ids
+    "publicSignatures": string[],          // exact declarations in the target language
+    "behavioralRules": string[],
+    "edgeCasesFromHumanTests": string[],   // each with a reference, e.g. "tests/test_lexer.py::test_unicode"
+    "gitHistoryHazards": string[],         // each with a commit hash
+    "untestedDarkBehaviors": string[]
+  }],
+  "darkCode": [{ "description": string, "sourceRef": string, "coveredByModule"?: string }],
+  "equivalenceContract": {
+    "operations": [{ "name": string, "description": string, "argsSchema": string, "sourceCall": string, "targetCall": string }],
+    "errorCategories": string[],           // e.g. ["lexer", "parse", "type", "arity", "unknown_function"]
+    "errorMapping": { "source": string, "target": string },   // prose: how each side maps its errors to the categories
+    "notes": string[]                      // e.g. number formatting rules
+  },
+  "vectors": [{ "id": string, "op": string, "args": unknown[], "why": string, "ref"?: string }]   // inputs only, no expected outputs
+}
+
+Toolchain facts (we will use exactly these; design files to fit them):
+Preset: go (test framework: go test (testing package))
+One Go package at the workspace root; the module path is in go.mod and every .go file uses the same package clause.
+Put each module in its targetPath (e.g. lexer.go) and its tests in its testPath (e.g. lexer_test.go), in the same package.
+Every test function name starts with Test + the module's testNamePrefix, and its first line is \`defer submigrateGuard(t)\`.
+submigrateGuard is defined in submigrate_guard_test.go (already written) — never redefine or edit it.
+Standard library only: no third-party imports, no go.sum.
+The oracle is cmd/submigrate_oracle/main.go (package main); it imports the package by its module path.
+Build command (compiles code AND tests, does not run them): go test -count=1 -run ^$ ./...
+Test command: go test -count=1 -json ./...
+Stub body for unimplemented functions: panic("submigrate: not implemented")
+Target oracle file: cmd/submigrate_oracle/main.go (run as: go run ./cmd/submigrate_oracle)
+Manifest files we write for you: go.mod (do not list them in modules)
+Host toolchains available: go — go version go1.22 linux/amd64; python3 — Python 3.12.1
+
+Rules:
+1. 3–12 modules. Each module = one target source file + one test file. Group small source files together.
+2. publicSignatures are exact, compilable go declarations. Shared types go in globalTypes.
+3. dependsOn forms a DAG (no cycles). Leaf modules have dependsOn = [].
+4. testNamePrefix is unique per module; every test in that module's test file will start with it.
+5. Use SECTION 1 (human tests) to find the behaviors that matter. List them in edgeCasesFromHumanTests with references.
+6. Use SECTION 3 (git history) to find past bugs and regressions. List them in gitHistoryHazards with commit hashes.
+7. List source behaviors that no human test covers in untestedDarkBehaviors (per module) and darkCode (global).
+8. equivalenceContract: 1–4 public operations that cover the library's main behavior, with JSON-serializable args and results. Define errorCategories and how each side maps its errors to them.
+9. vectors: 30–60 inputs, WITHOUT expected outputs. Cover normal cases, every listed edge case and hazard, and error cases. Prefer inputs taken from the human tests and set ref to the test they come from.
+10. Every vector.op is the name of one of equivalenceContract.operations. Vector ids are unique. Every vector's args is a JSON array.
+11. Every module id matches [a-z0-9_-]+. All paths are relative to the workspace, with no leading / and no ..; targetPath and testPath of different modules never collide, and no globalTypes targetPath equals a module file.
+12. Output exactly one JSON object inside a single json code fence and nothing else."
+`;
+
+exports[`redTask snapshot (Go preset) 1`] = `
+"TASK: RED BASELINE
+Approved blueprint (feature_ir.json):
+{
+  "schemaVersion": 1,
+  "projectName": "demo",
+  "summary": "A demo.",
+  "sourceLanguage": "python",
+  "targetLanguage": "go",
+  "packageName": "demo",
+  "sourceToolchain": {
+    "language": "python",
+    "oracleFile": "submigrate_oracle_source.py",
+    "oracleCmd": "python3 submigrate_oracle_source.py",
+    "env": {
+      "PYTHONPATH": "<sourceDir>"
+    }
+  },
+  "targetToolchain": {
+    "language": "go",
+    "preset": "go",
+    "manifestFiles": {
+      "go.mod": "module demo\\n\\ngo 1.22\\n"
+    },
+    "setupCmds": [],
+    "buildCmd": "go test -count=1 -run ^$ ./...",
+    "testCmd": "go test -count=1 -json ./...",
+    "testParser": "go-json",
+    "stubBody": "panic(\\"submigrate: not implemented\\")",
+    "oracleFile": "cmd/submigrate_oracle/main.go",
+    "oracleCmd": "go run ./cmd/submigrate_oracle"
+  },
+  "features": [],
+  "crossLanguageShiftNotes": [],
+  "globalTypes": [
+    {
+      "name": "Token",
+      "targetPath": "types.go",
+      "definition": "type Token struct{ Kind string }"
+    }
+  ],
+  "modules": [
+    {
+      "id": "lexer",
+      "title": "Lexer",
+      "targetPath": "lexer.go",
+      "testPath": "lexer_test.go",
+      "testNamePrefix": "TestLexer",
+      "sourceFiles": [],
+      "dependsOn": [],
+      "publicSignatures": [
+        "func Lex(s string) []Token"
+      ],
+      "behavioralRules": [],
+      "edgeCasesFromHumanTests": [],
+      "gitHistoryHazards": [],
+      "untestedDarkBehaviors": []
+    },
+    {
+      "id": "parser",
+      "title": "Parser",
+      "targetPath": "parser.go",
+      "testPath": "parser_test.go",
+      "testNamePrefix": "TestParser",
+      "sourceFiles": [],
+      "dependsOn": [
+        "lexer"
+      ],
+      "publicSignatures": [
+        "func Parse(s string) (Node, error)"
+      ],
+      "behavioralRules": [],
+      "edgeCasesFromHumanTests": [],
+      "gitHistoryHazards": [],
+      "untestedDarkBehaviors": []
+    }
+  ],
+  "darkCode": [],
+  "equivalenceContract": {
+    "operations": [
+      {
+        "name": "search",
+        "description": "d",
+        "argsSchema": "[string, any]",
+        "sourceCall": "jmespath.search(args[0], args[1])",
+        "targetCall": "demo.Search(args[0], args[1])"
+      }
+    ],
+    "errorCategories": [
+      "parse",
+      "type"
+    ],
+    "errorMapping": {
+      "source": "exception class name",
+      "target": "typed error"
+    },
+    "notes": [
+      "numbers are float64"
+    ]
+  },
+  "waves": [
+    [
+      "lexer"
+    ],
+    [
+      "parser"
+    ]
+  ]
+}
+
+Write the target project skeleton and its tests. Output FILE blocks only. Write exactly these files:
+- types.go
+- lexer.go
+- lexer_test.go
+- parser.go
+- parser_test.go
+These files already exist — do not write them: go.mod, submigrate_guard_test.go
+
+Rules:
+1. Every publicSignature exists exactly as written. Function bodies are stubs: panic("submigrate: not implemented").
+2. Shared types are complete (fields, enums, error types) — they are NOT stubs.
+3. Tests use only go test (testing package) and the standard library. No network, no files, no randomness, no sleeps.
+4. 5–15 tests per module. Every test name starts with the module's testNamePrefix. Each test checks one behavior from behavioralRules, edgeCasesFromHumanTests or gitHistoryHazards; put the reference in a comment above the test.
+5. Expected values must come from the human tests or the original source in the archive. Never guess. If unsure, leave that case out.
+6. The first line of every test function is: defer submigrateGuard(t). The guard file already exists; don't write it.
+7. The project must compile with: go test -count=1 -run ^$ ./... (that command compiles the tests too, so every import must be used and every test must type-check).
+
+Format of every file:
+=== FILE: path/relative/to/workspace.ext ===
+<entire file content>
+=== END FILE ==="
+`;

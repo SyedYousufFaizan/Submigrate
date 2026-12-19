@@ -23,6 +23,8 @@ export interface WorkerSendOptions {
   maxTurns: number;
   onTool: ToolHandler;
   onText?: (t: string) => void;
+  /** Called with every provider-native message appended to conv.messages (user, assistant, tool results) — for transcripts. */
+  onMessage?: (message: unknown) => void;
 }
 
 export interface WorkerSendResult {

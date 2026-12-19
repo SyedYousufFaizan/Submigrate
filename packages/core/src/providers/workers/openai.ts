@@ -59,6 +59,7 @@ export class OpenAICompatWorker implements WorkerClient {
   async send(conv: WorkerConversation, userText: string, opts: WorkerSendOptions): Promise<WorkerSendResult> {
     const messages = conv.messages as Msg[];
     messages.push({ role: "user", content: userText });
+    opts.onMessage?.(messages[messages.length - 1]);
     const tools = conv.tools.map((t) => ({
       type: "function" as const,
       function: {
@@ -105,6 +106,7 @@ export class OpenAICompatWorker implements WorkerClient {
       const assistant: Msg = { role: "assistant", content: content || null };
       if (toolCalls.length > 0) assistant.tool_calls = toolCalls;
       messages.push(assistant);
+      opts.onMessage?.(assistant);
 
       if (toolCalls.length === 0) {
         finalText = content;
@@ -121,7 +123,9 @@ export class OpenAICompatWorker implements WorkerClient {
         } catch {
           r = { content: "INVALID_JSON: tool arguments were not valid JSON — re-issue the call", isError: true };
         }
-        messages.push({ role: "tool", tool_call_id: call.id, content: r.isError ? "ERROR: " + r.content : r.content });
+        const toolMsg = { role: "tool", tool_call_id: call.id, content: r.isError ? "ERROR: " + r.content : r.content };
+        messages.push(toolMsg);
+        opts.onMessage?.(toolMsg);
       }
       finalText = content;
       stopReason = "max_turns";

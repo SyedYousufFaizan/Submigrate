@@ -1,0 +1,41 @@
+import { describe, expect, test } from "bun:test";
+import type { RunState, StageName, StageStatus } from "@submigrate/schemas";
+import { planStages } from "../src/stages";
+
+function state(s: Partial<Record<StageName, StageStatus>>): Pick<RunState, "stages"> {
+  const get = (n: StageName): { status: StageStatus } => ({ status: s[n] ?? "pending" });
+  return { stages: { pack: get("pack"), lift: get("lift"), red: get("red"), lower: get("lower"), verify: get("verify") } };
+}
+
+describe("planStages", () => {
+  test("a fresh run plans pack, lift, red", () => {
+    expect(planStages(state({}))).toEqual(["pack", "lift", "red"]);
+  });
+
+  test("done stages are skipped", () => {
+    expect(planStages(state({ pack: "done" }))).toEqual(["lift", "red"]);
+    expect(planStages(state({ pack: "done", lift: "done", red: "done" }))).toEqual([]);
+  });
+
+  test("a failed or interrupted stage runs again", () => {
+    expect(planStages(state({ pack: "done", lift: "failed" }))).toEqual(["lift", "red"]);
+    expect(planStages(state({ pack: "done", lift: "running" }))).toEqual(["lift", "red"]);
+  });
+
+  test("once a stage has to run, later done stages run again too", () => {
+    expect(planStages(state({ pack: "done", lift: "failed", red: "done" }))).toEqual(["lift", "red"]);
+  });
+
+  test("force redoes the stage and every later one in range", () => {
+    const all = state({ pack: "done", lift: "done", red: "done" });
+    expect(planStages(all, { from: "lift", force: true })).toEqual(["lift", "red"]);
+    expect(planStages(all, { from: "lift", to: "lift", force: true })).toEqual(["lift"]);
+    expect(planStages(all, { from: "red", to: "red" })).toEqual([]);
+  });
+
+  test("the to-limit is honoured, and the range stops at red", () => {
+    expect(planStages(state({}), { to: "lift" })).toEqual(["pack", "lift"]);
+    expect(planStages(state({}), { to: "verify" })).toEqual(["pack", "lift", "red"]);
+    expect(planStages(state({}), { from: "lower" })).toEqual([]);
+  });
+});
