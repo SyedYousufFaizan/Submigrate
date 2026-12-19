@@ -1,0 +1,23 @@
+{
+  "name": "submigrate",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "submigrate": "bun apps/cli/src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test",
+    "studio:build": "bun build apps/studio/src/main.tsx --outdir apps/studio/dist --minify && cp apps/studio/index.html apps/studio/src/styles.css apps/studio/dist/",
+    "studio": "bun apps/cli/src/index.ts studio"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@submigrate/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "submigrate": "src/index.ts"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "@submigrate/core": "workspace:*",
+    "@submigrate/schemas": "workspace:*",
+    "commander": "^15.1.0",
+    "picocolors": "^1.1.1"
+  }
+}

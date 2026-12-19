@@ -1,0 +1,8 @@
+node_modules/
+runs/
+.env
+.env.local
+dist/
+apps/studio/dist/
+*.log
+.DS_Store
