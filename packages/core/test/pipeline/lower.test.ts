@@ -442,3 +442,86 @@ test("lower refuses to run before red is done", async () => {
   expect(again.state.stages.lower.status).toBe("failed");
   expect(again.state.stages.lower.error).toContain("red has not finished");
 });
+
+// ── direct mode: no tool-loop worker, one Savant "worker" call per module attempt ──
+/** answer(id, task, n): the Savant's text for the n-th "worker" call about module id. */
+function directSession(answer: (id: string, task: string, n: number) => string) {
+  const calls: { purpose: string; task: string; id: string; n: number }[] = [];
+  const perModule = new Map<string, number>();
+  const session: SavantSession = {
+    prefix: { text: "prefix", estTokens: 10, cacheKey: "k" },
+    async call(purpose, task) {
+      const id = /# Work order: module (\w+)/.exec(task)?.[1] ?? "";
+      const n = (perModule.get(id) ?? 0) + 1;
+      perModule.set(id, n);
+      calls.push({ purpose, task, id, n });
+      const text = purpose === "worker" ? answer(id, task, n) : "no fix";
+      return { text, record: record(purpose, calls.length, text), warm: false, rawUsage: null };
+    },
+  };
+  return { session, calls };
+}
+const goodAnswer = (id: string): string => file("src/" + id + ".js", GOOD[id]!.trimEnd()) + "DONE: wrote " + id + ".\n";
+const directRun = async (): Promise<Run> => {
+  const run = await redRun();
+  run.cfg.worker = { kind: "savant" } as typeof run.cfg.worker;
+  return run;
+};
+
+test("direct mode: one Savant worker call per module writes the FILE block and every module goes green", async () => {
+  const run = await directRun();
+  const { session, calls } = directSession((id) => goodAnswer(id));
+  const res = await lower(run, { session, concurrency: 2 }); // no worker: direct mode
+
+  expect(res.status).toBe("green");
+  expect(res.summary).toMatchObject({ total: 5, passed: 5, failed: 0 });
+  expect(calls.length).toBe(3);
+  expect(calls.every((c) => c.purpose === "worker")).toBe(true);
+  expect(calls[0]!.task).toContain("TASK: IMPLEMENT ONE MODULE");
+  const again = await openRun(run.cfg, run.id);
+  for (const id of IDS) expect(again.state.modules[id]).toMatchObject({ status: "green", attempts: 1, escalations: 0 });
+  const evs = await events(again);
+  const notes = ofType(evs, "worker_note");
+  expect(notes.map((n) => n.moduleId).sort()).toEqual(IDS);
+  expect(notes.find((n) => n.moduleId === "beta")!.text).toBe("DONE: wrote beta.");
+  const written = ofType(evs, "files_written").filter((p) => p.by === "worker");
+  expect(written.map((p) => (p.paths as string[])[0]).sort()).toEqual(["src/alpha.js", "src/beta.js", "src/gamma.js"]);
+  expect(statuses(evs, "beta")).toEqual(["coding", "green"]);
+  expect(await readWs(run, "src/beta.js")).toBe(GOOD.beta!);
+});
+
+test("direct mode self-heal: the second call is a FIX task naming the failing test and goes green", async () => {
+  const run = await directRun();
+  const { session, calls } = directSession((id, _task, n) => (id === "beta" && n === 1 ? file("src/beta.js", WRONG_BETA.trimEnd()) + "DONE: first try.\n" : goodAnswer(id)));
+  const res = await lower(run, { session, concurrency: 2 });
+
+  expect(res.status).toBe("green");
+  const beta = calls.filter((c) => c.id === "beta");
+  expect(beta.length).toBe(2);
+  expect(beta[0]!.task.startsWith("TASK: IMPLEMENT ONE MODULE")).toBe(true);
+  expect(beta[1]!.task.startsWith("TASK: FIX ONE MODULE")).toBe(true);
+  expect(beta[1]!.task).toContain("t_beta_inc");
+  expect(beta[1]!.task).toContain(WRONG_BETA.trim()); // the failed attempt is shown as the current file
+  expect(calls.filter((c) => c.id === "alpha").length).toBe(1);
+  expect(calls.every((c) => c.purpose === "worker")).toBe(true); // no escalation needed
+  const again = await openRun(run.cfg, run.id);
+  expect(again.state.modules.beta).toMatchObject({ status: "green", attempts: 2, escalations: 0 });
+  expect(statuses(await events(again), "beta")).toEqual(["coding", "healing", "green"]);
+});
+
+test("direct mode: FILE blocks for any path but the module's own file are ignored with a warning", async () => {
+  const run = await directRun();
+  const evil = file("src/alpha.js", "module.exports = {};") + file("test/beta.test.js", "module.exports = {};") + file("../evil.js", "x");
+  const { session } = directSession((id) => (id === "beta" ? evil + goodAnswer("beta") : goodAnswer(id)));
+  const res = await lower(run, { session, concurrency: 2 });
+
+  expect(res.status).toBe("green");
+  expect(await readWs(run, "src/alpha.js")).toBe(GOOD.alpha!);
+  expect(await readWs(run, "test/beta.test.js")).toBe(TESTS.beta!);
+  expect(fs.existsSync(run.path("evil.js"))).toBe(false);
+  const evs = await events(run);
+  const warns = ofType(evs, "log").filter((p) => p.level === "warn").map((p) => String(p.message));
+  expect(warns.some((m) => m.includes("ignored FILE block src/alpha.js"))).toBe(true);
+  expect(warns.some((m) => m.includes("ignored FILE block test/beta.test.js"))).toBe(true);
+  expect(ofType(evs, "files_written").filter((p) => p.by === "worker" && p.moduleId === "beta")).toEqual([{ by: "worker", moduleId: "beta", paths: ["src/beta.js"] }]);
+});
