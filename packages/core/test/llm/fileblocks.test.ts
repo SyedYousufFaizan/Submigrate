@@ -70,3 +70,8 @@ test("renderFileBlocks round-trips through parseFileBlocks", () => {
     { path: "b/c.go", content: "package b\n\nvar X = 1\n" },
   ]);
 });
+
+test("accepts a footer without the closing ===", () => {
+  const r = parseFileBlocks("=== FILE: a.go ===\npackage a\n=== END FILE\nDONE: ok");
+  expect(r.files).toEqual([{ path: "a.go", content: "package a\n" }]);
+});

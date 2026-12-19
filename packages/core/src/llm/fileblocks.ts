@@ -25,7 +25,8 @@ export interface ParsedFileBlocks {
 }
 
 const HEADER = /^=== FILE:\s*(.+?)\s*===\s*$/;
-const FOOTER = /^=== END FILE ===\s*$/;
+/** Models sometimes drop the closing "===" of the footer; accept "=== END FILE" too. */
+const FOOTER = /^=== END FILE(?:\s*===)?\s*$/;
 const FENCE_OPEN = /^```[A-Za-z0-9_+.#-]*\s*$/;
 const FENCE_CLOSE = /^```\s*$/;
 
