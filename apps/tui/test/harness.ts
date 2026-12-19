@@ -37,10 +37,6 @@ export async function waitFor(cond: () => boolean, what: string, ms = 5000): Pro
   }
 }
 
-export interface Answers {
-  dialogs: Omit<DialogState, "id">[];
-}
-
 /** A confirm() that records every question and answers from the list (yes when the list is empty). */
 export function scriptedConfirm(answers: boolean[] = []): { confirm: NonNullable<ControllerDeps["confirm"]>; dialogs: Omit<DialogState, "id">[] } {
   const dialogs: Omit<DialogState, "id">[] = [];

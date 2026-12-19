@@ -16,7 +16,7 @@ import { copyRunFolder } from "@submigrate/core/export";
 import { planStages, runStages, type StageRunOpts, type StageRunResult } from "@submigrate/core/pipeline/orchestrate";
 import { createRun, isGithubUrl, listRuns, openRun, type Run } from "@submigrate/core/run";
 import { redactError } from "@submigrate/core/util/redact";
-import { STAGES, type RunState, type StageName, type WorkerSpec } from "@submigrate/schemas";
+import { STAGES, type StageName, type WorkerSpec } from "@submigrate/schemas";
 import { formatUsd } from "@submigrate/schemas/view";
 import { helpLines, parseCommand, type Command } from "./commands";
 import { costDialog, needsCostGuard, spendToday } from "./cost-guard";
@@ -695,4 +695,3 @@ function stageSpec(c: Extract<Command, { kind: "stage" }>): StartSpec {
   }
 }
 
-export type { RunState };
