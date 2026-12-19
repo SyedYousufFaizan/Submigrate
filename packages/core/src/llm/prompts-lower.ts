@@ -196,7 +196,8 @@ export function fixturesTask(i: FixturesTaskInput): string {
     "1. List every fixture file the original tests run, one per line, with its path exactly as in the archive: FIXTURES: <path>\n" +
     "   SubMigrate copies each one to " + FIXTURE_DIR + "/<that same path> inside the project.\n" +
     "2. Write ONE new " + i.targetLanguage + " test file that, for every case in every listed fixture file (read from " + FIXTURE_DIR + "/…, relative to the project root, which is the working directory when tests run):\n" +
-    "   - runs the case through the migrated project's PUBLIC API, with exactly the comparison and error rules the original test harness uses (read it in the archive);\n" +
+    "   - runs the case through the migrated project's PUBLIC API, with the comparison and error rules the original test harness uses (read it in the archive);\n" +
+    "   - compares results the way a user would see them: when fixture values are JSON, encode the actual result to JSON, decode it again and compare it with the expected value (key order ignored, numbers by value). For example, a nil or missing list that encodes as null does NOT equal [];\n" +
     "   - never stops at the first failure and never crashes on one case (catch errors/panics per case);\n" +
     "   - skips the case kinds the original harness skips (e.g. benchmarks);\n" +
     "   - writes a JSON report to " + FIXTURE_REPORT + " (create the folder): {\"cases\":[{\"file\":\"<fixture path>\",\"case\":\"<short input description>\",\"ok\":true|false,\"expected\":\"<text>\",\"got\":\"<text>\"}]};\n" +

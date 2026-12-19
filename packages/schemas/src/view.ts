@@ -480,7 +480,7 @@ export function terminalLine(e: RunEvent, s?: ViewState): string | null {
       const p = e.payload;
       const files = p.filesChanged.length + (p.filesChanged.length === 1 ? " file" : " files");
       const amend = p.testAmendments.length > 0 ? " · " + p.testAmendments.length + " test amendment(s)" : "";
-      return "  ⚑ Savant fixed " + (p.moduleId ?? "the build") + " · " + files + amend + " · " + clip(p.reason, 90);
+      return "  ⚑ " + (p.moduleId ? "Savant fixed " + p.moduleId : "Savant fix") + " · " + files + amend + " · " + clip(p.reason, 90);
     }
     case "equivalence_result": {
       const p = e.payload;
