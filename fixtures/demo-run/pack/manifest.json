@@ -1,0 +1,844 @@
+{
+  "cacheKey": "submigrate-jmespath-demo-go-000000000000",
+  "prefixSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "bytes": 8324927,
+  "estTokens": 2312480,
+  "sections": [
+    {
+      "id": 1,
+      "title": "HUMAN TEST SUITE (BEHAVIORAL INTENT & PRODUCTION EDGE CASES)",
+      "files": 21,
+      "bytes": 197532,
+      "estTokens": 54870,
+      "truncated": false
+    },
+    {
+      "id": 2,
+      "title": "COMPLETE ORIGINAL SOURCE REPOSITORY",
+      "files": 19,
+      "bytes": 100728,
+      "estTokens": 27980,
+      "truncated": false
+    },
+    {
+      "id": 3,
+      "title": "GIT COMMIT HISTORY (412 of 1,031 commits)",
+      "files": 0,
+      "bytes": 3239917,
+      "estTokens": 899977,
+      "truncated": true,
+      "note": "history budget 900K tok reached; older commits omitted"
+    },
+    {
+      "id": 4,
+      "title": "TARGET LANGUAGE & FRAMEWORK REFERENCE PACK (go)",
+      "files": 88,
+      "bytes": 4777546,
+      "estTokens": 1327097,
+      "truncated": false
+    }
+  ],
+  "files": [
+    {
+      "section": 1,
+      "path": "tests/__init__.py",
+      "bytes": 61,
+      "estTokens": 17
+    },
+    {
+      "section": 1,
+      "path": "tests/test_lexer.py",
+      "bytes": 9412,
+      "estTokens": 2615
+    },
+    {
+      "section": 1,
+      "path": "tests/test_parser.py",
+      "bytes": 14870,
+      "estTokens": 4131
+    },
+    {
+      "section": 1,
+      "path": "tests/test_functions.py",
+      "bytes": 11208,
+      "estTokens": 3114
+    },
+    {
+      "section": 1,
+      "path": "tests/test_search.py",
+      "bytes": 6544,
+      "estTokens": 1818
+    },
+    {
+      "section": 1,
+      "path": "tests/test_compliance.py",
+      "bytes": 3918,
+      "estTokens": 1089
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/basic.json",
+      "bytes": 2211,
+      "estTokens": 615
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/boolean.json",
+      "bytes": 6102,
+      "estTokens": 1695
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/current.json",
+      "bytes": 691,
+      "estTokens": 192
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/escape.json",
+      "bytes": 1377,
+      "estTokens": 383
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/filters.json",
+      "bytes": 14982,
+      "estTokens": 4162
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/functions.json",
+      "bytes": 21746,
+      "estTokens": 6041
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/identifiers.json",
+      "bytes": 47381,
+      "estTokens": 13162
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/indices.json",
+      "bytes": 9904,
+      "estTokens": 2752
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/literal.json",
+      "bytes": 4455,
+      "estTokens": 1238
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/multiselect.json",
+      "bytes": 9210,
+      "estTokens": 2559
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/pipe.json",
+      "bytes": 2380,
+      "estTokens": 662
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/slice.json",
+      "bytes": 4018,
+      "estTokens": 1117
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/syntax.json",
+      "bytes": 13662,
+      "estTokens": 3795
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/unicode.json",
+      "bytes": 1407,
+      "estTokens": 391
+    },
+    {
+      "section": 1,
+      "path": "tests/compliance/wildcard.json",
+      "bytes": 11993,
+      "estTokens": 3332
+    },
+    {
+      "section": 2,
+      "path": "CHANGELOG.rst",
+      "bytes": 7810,
+      "estTokens": 2170
+    },
+    {
+      "section": 2,
+      "path": "LICENSE.txt",
+      "bytes": 1081,
+      "estTokens": 301
+    },
+    {
+      "section": 2,
+      "path": "README.rst",
+      "bytes": 6902,
+      "estTokens": 1918
+    },
+    {
+      "section": 2,
+      "path": "bin/jp.py",
+      "bytes": 1744,
+      "estTokens": 485
+    },
+    {
+      "section": 2,
+      "path": "docs/api.rst",
+      "bytes": 3105,
+      "estTokens": 863
+    },
+    {
+      "section": 2,
+      "path": "docs/index.rst",
+      "bytes": 4489,
+      "estTokens": 1247
+    },
+    {
+      "section": 2,
+      "path": "docs/proposals.rst",
+      "bytes": 12644,
+      "estTokens": 3513
+    },
+    {
+      "section": 2,
+      "path": "jmespath/__init__.py",
+      "bytes": 391,
+      "estTokens": 109
+    },
+    {
+      "section": 2,
+      "path": "jmespath/ast.py",
+      "bytes": 2398,
+      "estTokens": 667
+    },
+    {
+      "section": 2,
+      "path": "jmespath/compat.py",
+      "bytes": 2176,
+      "estTokens": 605
+    },
+    {
+      "section": 2,
+      "path": "jmespath/exceptions.py",
+      "bytes": 3812,
+      "estTokens": 1059
+    },
+    {
+      "section": 2,
+      "path": "jmespath/functions.py",
+      "bytes": 13967,
+      "estTokens": 3880
+    },
+    {
+      "section": 2,
+      "path": "jmespath/lexer.py",
+      "bytes": 7612,
+      "estTokens": 2115
+    },
+    {
+      "section": 2,
+      "path": "jmespath/parser.py",
+      "bytes": 19505,
+      "estTokens": 5419
+    },
+    {
+      "section": 2,
+      "path": "jmespath/visitor.py",
+      "bytes": 10840,
+      "estTokens": 3012
+    },
+    {
+      "section": 2,
+      "path": "requirements.txt",
+      "bytes": 74,
+      "estTokens": 21
+    },
+    {
+      "section": 2,
+      "path": "setup.cfg",
+      "bytes": 412,
+      "estTokens": 115
+    },
+    {
+      "section": 2,
+      "path": "setup.py",
+      "bytes": 1533,
+      "estTokens": 426
+    },
+    {
+      "section": 2,
+      "path": "tox.ini",
+      "bytes": 233,
+      "estTokens": 65
+    },
+    {
+      "section": 4,
+      "path": "docs_corpus/go.md",
+      "bytes": 61208,
+      "estTokens": 17003
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/errors/errors.go",
+      "bytes": 62411,
+      "estTokens": 17337
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/errors/wrap.go",
+      "bytes": 38781,
+      "estTokens": 10773
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/errors/join.go",
+      "bytes": 58066,
+      "estTokens": 16130
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/fmt/doc.go",
+      "bytes": 93361,
+      "estTokens": 25934
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/fmt/errors.go",
+      "bytes": 68373,
+      "estTokens": 18993
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/fmt/format.go",
+      "bytes": 57027,
+      "estTokens": 15841
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/fmt/print.go",
+      "bytes": 84061,
+      "estTokens": 23351
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/fmt/scan.go",
+      "bytes": 87666,
+      "estTokens": 24352
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strings/builder.go",
+      "bytes": 20951,
+      "estTokens": 5820
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strings/compare.go",
+      "bytes": 94176,
+      "estTokens": 26160
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strings/reader.go",
+      "bytes": 31669,
+      "estTokens": 8797
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strings/replace.go",
+      "bytes": 30378,
+      "estTokens": 8439
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strings/search.go",
+      "bytes": 93811,
+      "estTokens": 26059
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strings/strings.go",
+      "bytes": 19719,
+      "estTokens": 5478
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strconv/atof.go",
+      "bytes": 45510,
+      "estTokens": 12642
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strconv/atoi.go",
+      "bytes": 17435,
+      "estTokens": 4844
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strconv/decimal.go",
+      "bytes": 20747,
+      "estTokens": 5764
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strconv/ftoa.go",
+      "bytes": 68492,
+      "estTokens": 19026
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strconv/itoa.go",
+      "bytes": 88355,
+      "estTokens": 24544
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/strconv/quote.go",
+      "bytes": 79275,
+      "estTokens": 22021
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/unicode/digit.go",
+      "bytes": 73851,
+      "estTokens": 20515
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/unicode/graphic.go",
+      "bytes": 20091,
+      "estTokens": 5581
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/unicode/letter.go",
+      "bytes": 64083,
+      "estTokens": 17801
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/unicode/tables.go",
+      "bytes": 54389,
+      "estTokens": 15109
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/unicode/utf8/utf8.go",
+      "bytes": 31214,
+      "estTokens": 8671
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/unicode/utf16/utf16.go",
+      "bytes": 85840,
+      "estTokens": 23845
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/bytes/buffer.go",
+      "bytes": 20503,
+      "estTokens": 5696
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/bytes/bytes.go",
+      "bytes": 78732,
+      "estTokens": 21870
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/bytes/reader.go",
+      "bytes": 26648,
+      "estTokens": 7403
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/sort/search.go",
+      "bytes": 17194,
+      "estTokens": 4777
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/sort/slice.go",
+      "bytes": 71888,
+      "estTokens": 19969
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/sort/sort.go",
+      "bytes": 73658,
+      "estTokens": 20461
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/sort/zsortfunc.go",
+      "bytes": 83531,
+      "estTokens": 23204
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/sort/zsortinterface.go",
+      "bytes": 79913,
+      "estTokens": 22199
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/slices/iter.go",
+      "bytes": 81360,
+      "estTokens": 22600
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/slices/slices.go",
+      "bytes": 73953,
+      "estTokens": 20543
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/slices/sort.go",
+      "bytes": 17907,
+      "estTokens": 4975
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/slices/zsortanyfunc.go",
+      "bytes": 41935,
+      "estTokens": 11649
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/slices/zsortordered.go",
+      "bytes": 26959,
+      "estTokens": 7489
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/maps/iter.go",
+      "bytes": 67315,
+      "estTokens": 18699
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/maps/maps.go",
+      "bytes": 45432,
+      "estTokens": 12620
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/cmp/cmp.go",
+      "bytes": 38793,
+      "estTokens": 10776
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/iter/iter.go",
+      "bytes": 77737,
+      "estTokens": 21594
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/abs.go",
+      "bytes": 39862,
+      "estTokens": 11073
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/bits.go",
+      "bytes": 84423,
+      "estTokens": 23451
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/floor.go",
+      "bytes": 59319,
+      "estTokens": 16478
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/pow.go",
+      "bytes": 30950,
+      "estTokens": 8598
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/unsafe.go",
+      "bytes": 51696,
+      "estTokens": 14360
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/big/float.go",
+      "bytes": 60587,
+      "estTokens": 16830
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/big/floatconv.go",
+      "bytes": 47974,
+      "estTokens": 13327
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/big/int.go",
+      "bytes": 38708,
+      "estTokens": 10753
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/big/nat.go",
+      "bytes": 81710,
+      "estTokens": 22698
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/big/natconv.go",
+      "bytes": 62708,
+      "estTokens": 17419
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/math/big/rat.go",
+      "bytes": 43066,
+      "estTokens": 11963
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/decode.go",
+      "bytes": 71965,
+      "estTokens": 19991
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/encode.go",
+      "bytes": 61604,
+      "estTokens": 17113
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/fold.go",
+      "bytes": 46732,
+      "estTokens": 12982
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/indent.go",
+      "bytes": 60560,
+      "estTokens": 16823
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/scanner.go",
+      "bytes": 33869,
+      "estTokens": 9409
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/stream.go",
+      "bytes": 21879,
+      "estTokens": 6078
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/tables.go",
+      "bytes": 61953,
+      "estTokens": 17210
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/encoding/json/tags.go",
+      "bytes": 56699,
+      "estTokens": 15750
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/reflect/deepequal.go",
+      "bytes": 51116,
+      "estTokens": 14199
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/reflect/type.go",
+      "bytes": 38443,
+      "estTokens": 10679
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/reflect/value.go",
+      "bytes": 50894,
+      "estTokens": 14138
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/reflect/visiblefields.go",
+      "bytes": 21355,
+      "estTokens": 5932
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/backtrack.go",
+      "bytes": 76229,
+      "estTokens": 21175
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/exec.go",
+      "bytes": 31092,
+      "estTokens": 8637
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/onepass.go",
+      "bytes": 24609,
+      "estTokens": 6836
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/regexp.go",
+      "bytes": 82497,
+      "estTokens": 22916
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/syntax/compile.go",
+      "bytes": 62952,
+      "estTokens": 17487
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/syntax/parse.go",
+      "bytes": 64039,
+      "estTokens": 17789
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/syntax/prog.go",
+      "bytes": 89006,
+      "estTokens": 24724
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/syntax/regexp.go",
+      "bytes": 34769,
+      "estTokens": 9659
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/regexp/syntax/simplify.go",
+      "bytes": 53157,
+      "estTokens": 14766
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/bufio/bufio.go",
+      "bytes": 46260,
+      "estTokens": 12850
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/bufio/scan.go",
+      "bytes": 65152,
+      "estTokens": 18098
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/io/io.go",
+      "bytes": 69011,
+      "estTokens": 19170
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/io/multi.go",
+      "bytes": 33415,
+      "estTokens": 9282
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/io/pipe.go",
+      "bytes": 30273,
+      "estTokens": 8410
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/os/error.go",
+      "bytes": 64021,
+      "estTokens": 17784
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/os/file.go",
+      "bytes": 15063,
+      "estTokens": 4185
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/os/proc.go",
+      "bytes": 37503,
+      "estTokens": 10418
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/testing/benchmark.go",
+      "bytes": 76686,
+      "estTokens": 21302
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/testing/match.go",
+      "bytes": 75843,
+      "estTokens": 21068
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/testing/testing.go",
+      "bytes": 49322,
+      "estTokens": 13701
+    },
+    {
+      "section": 4,
+      "path": "go-stdlib/container/list/list.go",
+      "bytes": 44177,
+      "estTokens": 12272
+    }
+  ],
+  "skipped": [
+    {
+      "path": "docs/_static/jmespath-logo.png",
+      "reason": "image"
+    },
+    {
+      "path": "tests/compliance/benchmarks.json",
+      "reason": "larger than 1 MB"
+    },
+    {
+      "path": ".github/workflows/run-tests.yml",
+      "reason": "ci config (not needed)"
+    }
+  ],
+  "git": {
+    "commitsIncluded": 412,
+    "commitsTotal": 1031,
+    "newestIncluded": "2023-11-02T18:41:07Z",
+    "oldestIncluded": "2016-06-14T09:12:55Z"
+  },
+  "reference": [
+    {
+      "source": "docs_corpus/go.md",
+      "files": 1,
+      "estTokens": 17003
+    },
+    {
+      "source": "go-stdlib",
+      "files": 87,
+      "estTokens": 1310094
+    }
+  ],
+  "overBudget": false
+}

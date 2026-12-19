@@ -1,0 +1,538 @@
+[
+  {
+    "id": "v01",
+    "op": "search",
+    "args": [
+      "foo.bar",
+      {
+        "foo": {
+          "bar": 42
+        }
+      }
+    ],
+    "why": "basic sub-expression",
+    "ref": "tests/compliance/basic.json#1"
+  },
+  {
+    "id": "v02",
+    "op": "search",
+    "args": [
+      "foo.baz",
+      {
+        "foo": {
+          "bar": 1
+        }
+      }
+    ],
+    "why": "missing key returns null",
+    "ref": "tests/compliance/basic.json#4"
+  },
+  {
+    "id": "v03",
+    "op": "search",
+    "args": [
+      "foo[0]",
+      {
+        "foo": [
+          1,
+          2,
+          3
+        ]
+      }
+    ],
+    "why": "index",
+    "ref": "tests/compliance/indices.json#1"
+  },
+  {
+    "id": "v04",
+    "op": "search",
+    "args": [
+      "foo[-1]",
+      {
+        "foo": [
+          1,
+          2,
+          3
+        ]
+      }
+    ],
+    "why": "negative index",
+    "ref": "tests/compliance/indices.json#6"
+  },
+  {
+    "id": "v05",
+    "op": "search",
+    "args": [
+      "foo[1:3]",
+      {
+        "foo": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "why": "slice",
+    "ref": "tests/compliance/slice.json#2"
+  },
+  {
+    "id": "v06",
+    "op": "search",
+    "args": [
+      "foo[::-1]",
+      {
+        "foo": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    ],
+    "why": "negative step slice",
+    "ref": "tests/compliance/slice.json#11"
+  },
+  {
+    "id": "v07",
+    "op": "search",
+    "args": [
+      "foo[::-1]",
+      {
+        "foo": "abc"
+      }
+    ],
+    "why": "slice on a string returns null (oracle q2)",
+    "ref": "jmespath/visitor.py:188"
+  },
+  {
+    "id": "v08",
+    "op": "search",
+    "args": [
+      "foo[*].bar",
+      {
+        "foo": [
+          {
+            "bar": 1
+          },
+          {
+            "bar": 2
+          },
+          {
+            "baz": 3
+          }
+        ]
+      }
+    ],
+    "why": "list projection skips nulls",
+    "ref": "tests/compliance/wildcard.json#3"
+  },
+  {
+    "id": "v09",
+    "op": "search",
+    "args": [
+      "foo.*.name",
+      {
+        "foo": {
+          "a": {
+            "name": "x"
+          },
+          "b": {
+            "name": "y"
+          }
+        }
+      }
+    ],
+    "why": "object projection",
+    "ref": "tests/compliance/wildcard.json#14"
+  },
+  {
+    "id": "v10",
+    "op": "search",
+    "args": [
+      "foo[*].bar",
+      {
+        "foo": {
+          "bar": 1
+        }
+      }
+    ],
+    "why": "projection on non-list is null (oracle q5)",
+    "ref": "jmespath/visitor.py:241"
+  },
+  {
+    "id": "v11",
+    "op": "search",
+    "args": [
+      "people[?age > `30`].name",
+      {
+        "people": [
+          {
+            "name": "ana",
+            "age": 34
+          },
+          {
+            "name": "bo",
+            "age": 27
+          },
+          {
+            "name": "cy",
+            "age": 41
+          }
+        ]
+      }
+    ],
+    "why": "filter with comparator",
+    "ref": "tests/compliance/filters.json#5"
+  },
+  {
+    "id": "v12",
+    "op": "search",
+    "args": [
+      "people[?name == 'bo']",
+      {
+        "people": [
+          {
+            "name": "ana",
+            "age": 34
+          },
+          {
+            "name": "bo",
+            "age": 27
+          },
+          {
+            "name": "cy",
+            "age": 41
+          }
+        ]
+      }
+    ],
+    "why": "raw string literal in filter",
+    "ref": "tests/compliance/filters.json#9"
+  },
+  {
+    "id": "v13",
+    "op": "search",
+    "args": [
+      "length(foo)",
+      {
+        "foo": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "why": "length of array",
+    "ref": "tests/compliance/functions.json#40"
+  },
+  {
+    "id": "v14",
+    "op": "search",
+    "args": [
+      "length(`\"abc\"`)",
+      {}
+    ],
+    "why": "length of string literal",
+    "ref": "tests/compliance/functions.json#42"
+  },
+  {
+    "id": "v15",
+    "op": "search",
+    "args": [
+      "sort_by(people, &age)[].name",
+      {
+        "people": [
+          {
+            "name": "ana",
+            "age": 34
+          },
+          {
+            "name": "bo",
+            "age": 27
+          },
+          {
+            "name": "cy",
+            "age": 41
+          }
+        ]
+      }
+    ],
+    "why": "sort_by with expression reference",
+    "ref": "tests/compliance/functions.json#88"
+  },
+  {
+    "id": "v16",
+    "op": "search",
+    "args": [
+      "max_by(people, &age).name",
+      {
+        "people": [
+          {
+            "name": "ana",
+            "age": 34
+          },
+          {
+            "name": "bo",
+            "age": 27
+          },
+          {
+            "name": "cy",
+            "age": 41
+          }
+        ]
+      }
+    ],
+    "why": "max_by",
+    "ref": "tests/compliance/functions.json#61"
+  },
+  {
+    "id": "v17",
+    "op": "search",
+    "args": [
+      "max_by(`[]`, &age)",
+      {}
+    ],
+    "why": "max_by on empty array is null (oracle q3)",
+    "ref": "jmespath/functions.py:371"
+  },
+  {
+    "id": "v18",
+    "op": "search",
+    "args": [
+      "sort_by(mixed, &k)",
+      {
+        "mixed": [
+          {
+            "k": 1
+          },
+          {
+            "k": "a"
+          }
+        ]
+      }
+    ],
+    "why": "mixed key types raise a type error (escalation)",
+    "ref": "tests/test_functions.py::test_sort_by_mixed"
+  },
+  {
+    "id": "v19",
+    "op": "search",
+    "args": [
+      "abs(`-3`)",
+      {}
+    ],
+    "why": "abs",
+    "ref": "tests/compliance/functions.json#1"
+  },
+  {
+    "id": "v20",
+    "op": "search",
+    "args": [
+      "avg(nums)",
+      {
+        "nums": [
+          1,
+          2,
+          4
+        ]
+      }
+    ],
+    "why": "avg returns a float",
+    "ref": "tests/compliance/functions.json#7"
+  },
+  {
+    "id": "v21",
+    "op": "search",
+    "args": [
+      "avg(`[]`)",
+      {}
+    ],
+    "why": "avg of empty array is null (git hazard 71aa5d3)",
+    "ref": "jmespath/functions.py:188"
+  },
+  {
+    "id": "v22",
+    "op": "search",
+    "args": [
+      "contains(foo, 'b')",
+      {
+        "foo": [
+          "a",
+          "b"
+        ]
+      }
+    ],
+    "why": "contains",
+    "ref": "tests/compliance/functions.json#18"
+  },
+  {
+    "id": "v23",
+    "op": "search",
+    "args": [
+      "join(', ', names)",
+      {
+        "names": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    ],
+    "why": "join",
+    "ref": "tests/compliance/functions.json#51"
+  },
+  {
+    "id": "v24",
+    "op": "search",
+    "args": [
+      "keys(@)",
+      {
+        "b": 1,
+        "a": 2
+      }
+    ],
+    "why": "keys keeps insertion order (dark code)",
+    "ref": "jmespath/functions.py:322"
+  },
+  {
+    "id": "v25",
+    "op": "search",
+    "args": [
+      "to_number('1e3')",
+      {}
+    ],
+    "why": "to_number accepts scientific notation (dark code)",
+    "ref": "jmespath/functions.py:266"
+  },
+  {
+    "id": "v26",
+    "op": "search",
+    "args": [
+      "to_string(`[1,2]`)",
+      {}
+    ],
+    "why": "to_string serializes compactly",
+    "ref": "tests/compliance/functions.json#120"
+  },
+  {
+    "id": "v27",
+    "op": "search",
+    "args": [
+      "foo | [0]",
+      {
+        "foo": [
+          "x",
+          "y"
+        ]
+      }
+    ],
+    "why": "pipe",
+    "ref": "tests/compliance/pipe.json#2"
+  },
+  {
+    "id": "v28",
+    "op": "search",
+    "args": [
+      "{a: foo, b: bar}",
+      {
+        "foo": 1,
+        "bar": 2
+      }
+    ],
+    "why": "multi-select hash",
+    "ref": "tests/compliance/multiselect.json#1"
+  },
+  {
+    "id": "v29",
+    "op": "search",
+    "args": [
+      "[foo, bar]",
+      {
+        "foo": 1,
+        "bar": null
+      }
+    ],
+    "why": "multi-select list keeps nulls",
+    "ref": "tests/compliance/multiselect.json#20"
+  },
+  {
+    "id": "v30",
+    "op": "search",
+    "args": [
+      "foo || bar",
+      {
+        "foo": [],
+        "bar": "x"
+      }
+    ],
+    "why": "or-expression with falsey left side",
+    "ref": "tests/test_search.py::test_or_expression_falsey"
+  },
+  {
+    "id": "v31",
+    "op": "search",
+    "args": [
+      "!foo",
+      {
+        "foo": ""
+      }
+    ],
+    "why": "not on empty string",
+    "ref": "tests/compliance/boolean.json#31"
+  },
+  {
+    "id": "v32",
+    "op": "search",
+    "args": [
+      "`{\"a\": 1}`.a",
+      {}
+    ],
+    "why": "JSON literal",
+    "ref": "tests/compliance/literal.json#3"
+  },
+  {
+    "id": "v33",
+    "op": "search",
+    "args": [
+      "foo[",
+      {}
+    ],
+    "why": "incomplete expression is a parse error",
+    "ref": "tests/test_parser.py::test_incomplete_expression"
+  },
+  {
+    "id": "v34",
+    "op": "search",
+    "args": [
+      "foo~bar",
+      {}
+    ],
+    "why": "unknown character is a lexer error",
+    "ref": "tests/test_lexer.py::test_unknown_character"
+  },
+  {
+    "id": "v35",
+    "op": "search",
+    "args": [
+      "unknown_fn(foo)",
+      {
+        "foo": 1
+      }
+    ],
+    "why": "unknown function",
+    "ref": "tests/compliance/functions.json#140"
+  },
+  {
+    "id": "v36",
+    "op": "search",
+    "args": [
+      "length(`1`, `2`)",
+      {}
+    ],
+    "why": "wrong arity",
+    "ref": "tests/compliance/functions.json#44"
+  }
+]

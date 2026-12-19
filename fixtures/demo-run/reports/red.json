@@ -1,0 +1,27 @@
+{
+  "total": 40,
+  "passed": 0,
+  "failed": 40,
+  "byModule": {
+    "types": {
+      "passed": 0,
+      "total": 6
+    },
+    "lexer": {
+      "passed": 0,
+      "total": 8
+    },
+    "parser": {
+      "passed": 0,
+      "total": 9
+    },
+    "functions": {
+      "passed": 0,
+      "total": 9
+    },
+    "interpreter": {
+      "passed": 0,
+      "total": 8
+    }
+  }
+}

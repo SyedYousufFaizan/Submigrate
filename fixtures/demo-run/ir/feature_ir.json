@@ -1,0 +1,299 @@
+{
+  "schemaVersion": 1,
+  "projectName": "jmespath-demo (FIXTURE)",
+  "summary": "FIXTURE DATA — hand-written sample, not a real run. JMESPath is a query language for JSON: search(expression, data) evaluates an expression such as \"people[?age > `30`].name\" against decoded JSON. The library has a lexer, a Pratt parser, a tree-walking interpreter and 26 built-in functions.",
+  "sourceLanguage": "python",
+  "targetLanguage": "go",
+  "packageName": "jmespath",
+  "sourceToolchain": {
+    "language": "python",
+    "oracleFile": "submigrate_oracle_source.py",
+    "oracleCmd": "python3 submigrate_oracle_source.py",
+    "env": {
+      "PYTHONPATH": "<sourceDir>"
+    }
+  },
+  "targetToolchain": {
+    "language": "go",
+    "preset": "go",
+    "manifestFiles": {
+      "go.mod": "module jmespath\n\ngo 1.22\n"
+    },
+    "setupCmds": [],
+    "buildCmd": "go test -count=1 -run ^$ ./...",
+    "testCmd": "go test -count=1 -json ./...",
+    "testParser": "go-json",
+    "stubBody": "panic(\"submigrate: not implemented\")",
+    "oracleFile": "cmd/submigrate_oracle/main.go",
+    "oracleCmd": "go run ./cmd/submigrate_oracle"
+  },
+  "features": [
+    {
+      "id": "f-search",
+      "title": "search(expression, data)",
+      "description": "Evaluate a JMESPath expression against JSON data.",
+      "evidence": [
+        "jmespath/__init__.py:8",
+        "tests/test_search.py"
+      ]
+    },
+    {
+      "id": "f-projections",
+      "title": "Projections and filters",
+      "description": "List/object wildcards, flatten and filter projections.",
+      "evidence": [
+        "jmespath/visitor.py:228",
+        "tests/compliance/filters.json"
+      ]
+    },
+    {
+      "id": "f-functions",
+      "title": "Built-in functions",
+      "description": "26 functions with type and arity checking.",
+      "evidence": [
+        "jmespath/functions.py:96",
+        "tests/compliance/functions.json"
+      ]
+    },
+    {
+      "id": "f-errors",
+      "title": "Typed errors",
+      "description": "Lexer, parse, type, arity and unknown-function errors with offsets.",
+      "evidence": [
+        "jmespath/exceptions.py",
+        "tests/test_parser.py::test_error_offset"
+      ]
+    }
+  ],
+  "crossLanguageShiftNotes": [
+    "dynamic dict AST nodes → tagged struct ASTNode",
+    "Python None/True/False → nil/true/false; JSON numbers → float64",
+    "exceptions → (value, error) returns with *Error{Category}"
+  ],
+  "globalTypes": [
+    {
+      "name": "ASTNode",
+      "targetPath": "types.go",
+      "definition": "type ASTNode struct { Type NodeType; Value any; Children []ASTNode }"
+    }
+  ],
+  "modules": [
+    {
+      "id": "types",
+      "title": "Values, AST nodes and errors",
+      "targetPath": "types.go",
+      "testPath": "types_test.go",
+      "testNamePrefix": "TestTypes",
+      "sourceFiles": [
+        "jmespath/ast.py",
+        "jmespath/exceptions.py",
+        "jmespath/compat.py"
+      ],
+      "dependsOn": [],
+      "publicSignatures": [
+        "type ASTNode struct { Type NodeType; Value any; Children []ASTNode }",
+        "type Token struct { Type TokenType; Value string; Start, End int }",
+        "type Error struct { Category string; Msg string; Expression string; Offset int }",
+        "func (e *Error) Error() string"
+      ],
+      "behavioralRules": [
+        "Error categories are exactly: lexer, parse, type, arity, unknown_function",
+        "JSON numbers are float64; integral floats print without a decimal point"
+      ],
+      "edgeCasesFromHumanTests": [
+        "tests/test_parser.py::test_error_offset — Offset points at the offending token start"
+      ],
+      "gitHistoryHazards": [
+        "3f1c2ab: Error message format changed to include a caret line; tests compare messages loosely"
+      ],
+      "untestedDarkBehaviors": [
+        "compat.py treats bool as distinct from number even though bool subclasses int in Python"
+      ]
+    },
+    {
+      "id": "lexer",
+      "title": "Lexer",
+      "targetPath": "lexer.go",
+      "testPath": "lexer_test.go",
+      "testNamePrefix": "TestLexer",
+      "sourceFiles": [
+        "jmespath/lexer.py"
+      ],
+      "dependsOn": [
+        "types"
+      ],
+      "publicSignatures": [
+        "func Tokenize(expression string) ([]Token, error)"
+      ],
+      "behavioralRules": [
+        "Token.End is exclusive (parser.py slices expression[start:end])",
+        "Raw string literals use single quotes; \\' is the only escape",
+        "Backtick JSON literals are parsed with a JSON decoder; invalid JSON is a lexer error"
+      ],
+      "edgeCasesFromHumanTests": [
+        "tests/test_lexer.py::test_unicode_identifier — quoted identifiers may contain any unicode",
+        "tests/test_lexer.py::test_unknown_character — \"~\" raises LexerError at offset 3"
+      ],
+      "gitHistoryHazards": [
+        "9b7e014: deprecated backtick literals without JSON quoting are still accepted with a warning"
+      ],
+      "untestedDarkBehaviors": [
+        "Number tokens accept a leading \"-\" only directly before digits"
+      ]
+    },
+    {
+      "id": "parser",
+      "title": "Pratt parser",
+      "targetPath": "parser.go",
+      "testPath": "parser_test.go",
+      "testNamePrefix": "TestParser",
+      "sourceFiles": [
+        "jmespath/parser.py"
+      ],
+      "dependsOn": [
+        "types",
+        "lexer"
+      ],
+      "publicSignatures": [
+        "func Parse(expression string) (ASTNode, error)"
+      ],
+      "behavioralRules": [
+        "Binding powers follow parser.py BINDING_POWER exactly",
+        "Slices accept negative steps; step 0 is a parse error (\"Step cannot be 0\")",
+        "Parsed expressions are cached (max 128 entries, cache cleared when full)"
+      ],
+      "edgeCasesFromHumanTests": [
+        "tests/compliance/slice.json#7 — foo[::0] is an invalid-value error",
+        "tests/test_parser.py::test_incomplete_expression — \"foo[\" is a parse error"
+      ],
+      "gitHistoryHazards": [
+        "c42d9e0: fixed precedence of \"!\" vs comparators; tests/compliance/boolean.json#31 depends on it"
+      ],
+      "untestedDarkBehaviors": [
+        "Cache eviction clears all entries at once instead of LRU"
+      ]
+    },
+    {
+      "id": "functions",
+      "title": "Built-in functions",
+      "targetPath": "functions.go",
+      "testPath": "functions_test.go",
+      "testNamePrefix": "TestFunctions",
+      "sourceFiles": [
+        "jmespath/functions.py"
+      ],
+      "dependsOn": [
+        "types"
+      ],
+      "publicSignatures": [
+        "type Function struct { Name string; Arity Arity; ArgTypes [][]string; Call func(args []any) (any, error) }",
+        "func Builtins() map[string]Function"
+      ],
+      "behavioralRules": [
+        "Argument types are checked before the call; mismatch is a \"type\" error",
+        "Wrong argument count is an \"arity\" error",
+        "sort_by/max_by/min_by require all keys to be the same type (all numbers or all strings)"
+      ],
+      "edgeCasesFromHumanTests": [
+        "tests/compliance/functions.json — max_by on an empty array returns null",
+        "tests/test_functions.py::test_sort_by_mixed — mixed key types raise invalid-type"
+      ],
+      "gitHistoryHazards": [
+        "71aa5d3: avg([]) returns null instead of raising ZeroDivisionError"
+      ],
+      "untestedDarkBehaviors": [
+        "to_number accepts \"1e3\" via float()",
+        "sort_by is stable for equal keys (Python sort is stable)"
+      ]
+    },
+    {
+      "id": "interpreter",
+      "title": "Tree interpreter (search)",
+      "targetPath": "interpreter.go",
+      "testPath": "interpreter_test.go",
+      "testNamePrefix": "TestInterpreter",
+      "sourceFiles": [
+        "jmespath/visitor.py",
+        "jmespath/__init__.py"
+      ],
+      "dependsOn": [
+        "parser",
+        "functions"
+      ],
+      "publicSignatures": [
+        "func Search(expression string, data any) (any, error)"
+      ],
+      "behavioralRules": [
+        "Projections on a non-list return null (visitor.py visit_projection)",
+        "Truthiness: false, null, \"\", [], {} are false",
+        "Comparators <, <=, >, >= only compare numbers; anything else yields null"
+      ],
+      "edgeCasesFromHumanTests": [
+        "tests/compliance/wildcard.json — foo[*].bar skips nulls in the projection",
+        "tests/test_search.py::test_or_expression_falsey — [] || \"x\" returns \"x\""
+      ],
+      "gitHistoryHazards": [
+        "e5b0f12: filter projections on objects return null, not []"
+      ],
+      "untestedDarkBehaviors": [
+        "keys() order follows insertion order of the decoded JSON object"
+      ]
+    }
+  ],
+  "darkCode": [
+    {
+      "description": "to_number accepts scientific notation (\"1e3\") through float()",
+      "sourceRef": "jmespath/functions.py:266",
+      "coveredByModule": "functions"
+    },
+    {
+      "description": "sort_by is stable for equal keys",
+      "sourceRef": "jmespath/functions.py:405",
+      "coveredByModule": "functions"
+    },
+    {
+      "description": "keys() preserves insertion order",
+      "sourceRef": "jmespath/functions.py:322",
+      "coveredByModule": "interpreter"
+    }
+  ],
+  "equivalenceContract": {
+    "operations": [
+      {
+        "name": "search",
+        "description": "Evaluate expression args[0] against JSON value args[1].",
+        "argsSchema": "args[0]: string (JMESPath expression); args[1]: any JSON value",
+        "sourceCall": "jmespath.search(args[0], args[1])",
+        "targetCall": "jmespath.Search(args[0], args[1])"
+      }
+    ],
+    "errorCategories": [
+      "lexer",
+      "parse",
+      "type",
+      "arity",
+      "unknown_function"
+    ],
+    "errorMapping": {
+      "source": "LexerError→lexer, ParseError/IncompleteExpressionError→parse, JMESPathTypeError→type, ArityError/VariadictArityError→arity, UnknownFunctionError→unknown_function",
+      "target": "*jmespath.Error.Category is already one of the categories"
+    },
+    "notes": [
+      "Numbers compare with 1e-9 relative tolerance; integral floats are equal to ints",
+      "Object key order is ignored when comparing"
+    ]
+  },
+  "waves": [
+    [
+      "types",
+      "lexer"
+    ],
+    [
+      "parser",
+      "functions"
+    ],
+    [
+      "interpreter"
+    ]
+  ]
+}

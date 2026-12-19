@@ -1,0 +1,28 @@
+{
+  "runId": "demo-run",
+  "pair": "python → go",
+  "vectors": 36,
+  "matched": 36,
+  "parityPct": 100,
+  "mismatches": [],
+  "timing": {
+    "iterations": 50,
+    "sourceMs": 812,
+    "targetMs": 31,
+    "speedupX": 26.2,
+    "method": "in-process"
+  },
+  "fixRounds": 0,
+  "savant": {
+    "calls": 9,
+    "promptTokens": 20591986,
+    "cachedTokens": 17680121,
+    "completionTokens": 137080,
+    "reasoningTokens": 64110,
+    "costUsd": 0.536529,
+    "warmPromptTokens": 18304872,
+    "warmCachedTokens": 17680121
+  },
+  "cacheHitPctWarm": 96.6,
+  "generatedAt": "2026-12-19T09:06:28.300Z"
+}

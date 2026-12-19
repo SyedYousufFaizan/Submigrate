@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "runId": "demo-run",
+  "fixture": true,
+  "createdAt": "2026-12-19T09:00:00.000Z",
+  "input": {
+    "kind": "path",
+    "value": "fixture://jmespath-demo",
+    "sourceDir": "fixture://jmespath-demo",
+    "headSha": "0000000000000000000000000000000000000000"
+  },
+  "sourceLanguage": "python",
+  "target": {
+    "language": "go"
+  },
+  "workerLabel": "claude:claude-opus-5-5",
+  "cacheKey": "submigrate-jmespath-demo-go-000000000000",
+  "stages": {
+    "pack": {
+      "status": "done",
+      "startedAt": "2026-12-19T09:00:00.200Z",
+      "finishedAt": "2026-12-19T09:00:07.900Z"
+    },
+    "lift": {
+      "status": "done",
+      "startedAt": "2026-12-19T09:00:08.000Z",
+      "finishedAt": "2026-12-19T09:01:41.400Z"
+    },
+    "red": {
+      "status": "done",
+      "startedAt": "2026-12-19T09:01:41.500Z",
+      "finishedAt": "2026-12-19T09:02:24.300Z"
+    },
+    "lower": {
+      "status": "done",
+      "startedAt": "2026-12-19T09:02:24.400Z",
+      "finishedAt": "2026-12-19T09:06:01.400Z"
+    },
+    "verify": {
+      "status": "done",
+      "startedAt": "2026-12-19T09:06:01.500Z",
+      "finishedAt": "2026-12-19T09:06:28.500Z"
+    }
+  },
+  "modules": {
+    "types": {
+      "status": "green",
+      "wave": 0,
+      "attempts": 1,
+      "escalations": 0
+    },
+    "lexer": {
+      "status": "green",
+      "wave": 0,
+      "attempts": 1,
+      "escalations": 0
+    },
+    "parser": {
+      "status": "green",
+      "wave": 1,
+      "attempts": 2,
+      "escalations": 0
+    },
+    "functions": {
+      "status": "green",
+      "wave": 1,
+      "attempts": 2,
+      "escalations": 1
+    },
+    "interpreter": {
+      "status": "green",
+      "wave": 2,
+      "attempts": 1,
+      "escalations": 0
+    }
+  },
+  "totals": {
+    "savant": {
+      "calls": 9,
+      "promptTokens": 20591986,
+      "cachedTokens": 17680121,
+      "completionTokens": 137080,
+      "reasoningTokens": 64110,
+      "costUsd": 0.536529,
+      "warmPromptTokens": 18304872,
+      "warmCachedTokens": 17680121
+    },
+    "workers": {
+      "calls": 38,
+      "inputTokens": 318600,
+      "outputTokens": 28400,
+      "costUsd": 1.8424
+    },
+    "tests": {
+      "passed": 40,
+      "failed": 0,
+      "total": 40
+    },
+    "parity": {
+      "matched": 36,
+      "total": 36
+    },
+    "speedupX": 26.2
+  },
+  "calibration": {
+    "estTokens": 2312480,
+    "realPromptTokens": 2287114
+  }
+}
