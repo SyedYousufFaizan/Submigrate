@@ -9,6 +9,7 @@ import {
 } from "@submigrate/schemas";
 import type { Run } from "../run";
 import { SavantClient, type SavantCallResult, type SavantPrefix } from "../providers/savant";
+import { throwIfCancelled } from "../util/cancel";
 
 export class BudgetExceededError extends Error {
   override name = "BudgetExceededError";
@@ -23,6 +24,8 @@ export interface SavantSessionOptions {
   fetch?: typeof fetch;
   /** Test hook: use this client instead of building one (its onRecord is not wired). */
   client?: SavantClient;
+  /** Cancels every call of this session: no new call starts, an in-flight one is aborted (RunCancelledError). */
+  signal?: AbortSignal;
 }
 
 /** Highest NNN in calls/ + 1 (a resumed run continues the numbering). */
@@ -78,6 +81,7 @@ export async function openSavantSession(run: Run, opts: SavantSessionOptions = {
   return {
     prefix,
     async call(purpose, taskText, o = {}) {
+      throwIfCancelled(opts.signal);
       const spent = run.state.totals.savant.costUsd;
       if (spent >= run.cfg.limits.maxRunUsd) {
         throw new BudgetExceededError("Savant spend $" + spent.toFixed(2) + " reached the limit of $" + run.cfg.limits.maxRunUsd + " (SUBMIGRATE_MAX_RUN_USD)");
@@ -90,6 +94,7 @@ export async function openSavantSession(run: Run, opts: SavantSessionOptions = {
         effort: o.effort ?? "high",
         maxTokens: o.maxTokens ?? 100_000,
         ...(priorPrefixCalls ? { warm: true } : {}),
+        ...(opts.signal ? { signal: opts.signal } : {}),
       });
       const rec = res.record;
       const u = rec.usage;

@@ -10,6 +10,7 @@ import type { Run } from "../run";
 import { safeJoin } from "../util/paths";
 import { redactError } from "../util/redact";
 import { tail } from "../util/proc";
+import { asCancellation, isCancellation, throwIfCancelled } from "../util/cancel";
 import { BudgetExceededError, type SavantSession } from "./savant-session";
 
 export const FIXTURE_FILES_MAX_BYTES = 20 * 1024 * 1024;
@@ -53,6 +54,8 @@ export interface FixtureDeps {
   check(): Promise<CheckOutcome>;
   say(message: string, level?: "info" | "warn"): void;
   guardBudget(): void;
+  /** Cancels between rounds (RunCancelledError). Files written in an unfinished round are taken back first. */
+  signal?: AbortSignal;
 }
 
 /** The single runner test Savant writes is named like TestSubmigrateFixtures / test_submigrate_fixtures. */
@@ -161,7 +164,18 @@ export async function setupFixtures(d: FixtureDeps): Promise<FixtureManifest> {
   let copied: string[] = [];
   let testPath: string | undefined;
 
+  /** Cancelled half-way through setup: take back the runner test and the copied fixtures (no manifest is saved, so the next lower starts setup again). */
+  const undoSetup = (): void => {
+    if (testPath) fs.rmSync(safeJoin(ws, testPath), { force: true });
+    fs.rmSync(path.join(ws, FIXTURE_DIR), { recursive: true, force: true });
+    clearReport(ws);
+  };
+
   for (let round = 0; round < SETUP_ROUNDS; round++) {
+    if (d.signal?.aborted) {
+      undoSetup();
+      throwIfCancelled(d.signal);
+    }
     d.guardBudget();
     const mods = moduleFiles(ws, ir);
     const task = fixturesTask({
@@ -171,7 +185,13 @@ export async function setupFixtures(d: FixtureDeps): Promise<FixtureManifest> {
       takenPaths: taken,
       ...(problem && prev ? { problem, previous: prev } : {}),
     });
-    const res = await (await d.getSession()).call("fixtures", task, { effort: "low", maxTokens: 64_000 });
+    let res;
+    try {
+      res = await (await d.getSession()).call("fixtures", task, { effort: "low", maxTokens: 64_000 });
+    } catch (e) {
+      if (isCancellation(e, d.signal)) undoSetup();
+      throw e;
+    }
     const listed = [...res.text.matchAll(/^\s*FIXTURES:\s*(\S+)\s*$/gm)].map((m) => normRel(m[1]!)).filter((p) => p.toUpperCase() !== "NONE");
     if (listed.length === 0 && round === 0) {
       d.say(/FIXTURES:\s*NONE/.test(res.text) ? "fixtures: the original has no data-driven test fixtures" : "fixtures: Savant listed no fixture files", "info");
@@ -216,7 +236,13 @@ export async function setupFixtures(d: FixtureDeps): Promise<FixtureManifest> {
     await run.events.emit({ type: "files_written", payload: { by: "savant", paths: [testPath] } });
     prev = { path: testPath, content: block.content };
     clearReport(ws);
-    const r = await d.check();
+    let r: CheckOutcome;
+    try {
+      r = await d.check();
+    } catch (e) {
+      if (isCancellation(e, d.signal)) undoSetup();
+      throw e;
+    }
     const rep = r.ok ? readFixtureReport(ws) : undefined;
     if (r.ok && rep && rep.total > 0) {
       d.say("fixtures: runner test " + testPath + " checks " + rep.total + " original cases");
@@ -250,6 +276,7 @@ export async function polishFixtures(d: FixtureDeps, m: FixtureManifest): Promis
   const allowed = [...new Set(ir.modules.map((x) => normRel(x.targetPath)))];
 
   for (let round = 0; round < FIXTURE_FIX_ROUNDS && rep.failed > 0 && r.ok; round++) {
+    throwIfCancelled(d.signal);
     d.guardBudget();
     const failures: FixtureFailure[] = rep.failing.slice(0, FAILURES_SHOWN).map((c) => ({ file: c.file, case: c.case, expected: c.expected, got: c.got }));
     const mods = moduleFiles(ws, ir);
@@ -271,6 +298,7 @@ export async function polishFixtures(d: FixtureDeps, m: FixtureManifest): Promis
       text = res.text;
     } catch (e) {
       if (e instanceof BudgetExceededError) throw e;
+      if (isCancellation(e, d.signal)) throw asCancellation(e);
       d.say("fixtures: fix call failed: " + redactError(e), "warn");
       break;
     }
@@ -302,7 +330,17 @@ export async function polishFixtures(d: FixtureDeps, m: FixtureManifest): Promis
     await run.events.emit({ type: "files_written", payload: { by: "savant", paths: changed } });
     const before = { native: nativePassed(r.test), fx: rep.passed };
     clearReport(ws);
-    const r2 = await d.check();
+    let r2: CheckOutcome;
+    try {
+      r2 = await d.check();
+    } catch (e) {
+      if (isCancellation(e, d.signal)) {
+        // cancelled before the fix was checked: never keep an unchecked fix
+        for (const [p, content] of snapshot) safeWriteFile(ws, p, content);
+        clearReport(ws);
+      }
+      throw e;
+    }
     const rep2 = r2.ok ? readFixtureReport(ws) : undefined;
     if (r2.ok && rep2 && nativePassed(r2.test) >= before.native && rep2.passed > before.fx) {
       await run.events.emit({
@@ -339,6 +377,7 @@ export async function runFixtures(d: FixtureDeps): Promise<FixtureReport | undef
     return await polishFixtures(d, m);
   } catch (e) {
     if (e instanceof BudgetExceededError) throw e;
+    if (isCancellation(e, d.signal)) throw asCancellation(e);
     d.say("fixtures: skipped after an error: " + redactError(e), "warn");
     return undefined;
   }

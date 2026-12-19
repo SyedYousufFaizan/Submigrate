@@ -9,6 +9,7 @@ import { tail } from "../util/proc";
 import { getPreset } from "../toolchain/presets";
 import { safeWriteFile, ToolchainRunner } from "../toolchain/runner";
 import { summarizeTests } from "../toolchain/attribution";
+import { throwIfCancelled } from "../util/cancel";
 import type { Run } from "../run";
 import { readIR } from "./lift";
 import { openSavantSession, type SavantSession } from "./savant-session";
@@ -26,6 +27,8 @@ export interface RedOptions {
   fetch?: typeof fetch;
   /** Test hook. */
   session?: SavantSession;
+  /** Cancels the stage between steps (RunCancelledError); the stage is marked failed so `resume` runs it again. */
+  signal?: AbortSignal;
 }
 
 /** Write FILE blocks into the workspace. Returns the paths written; unsafe or protected paths become warnings. */
@@ -103,8 +106,10 @@ export async function red(run: Run, opts: RedOptions = {}): Promise<TestSummary>
     await fs.promises.rm(run.path("stubs"), { recursive: true, force: true });
     await fs.promises.mkdir(workspace, { recursive: true });
 
+    const cancelled = (): void => throwIfCancelled(opts.signal);
     const runner = new ToolchainRunner(tc, workspace, run.cfg.limits, {
       onCommand: (cmd) => say("$ " + cmd + "   (in workspace/)"),
+      ...(opts.signal ? { signal: opts.signal } : {}),
     });
     const manifests = await runner.writeManifests();
     const guard = await runner.writeGuard(preset, ir.packageName);
@@ -113,10 +118,11 @@ export async function red(run: Run, opts: RedOptions = {}): Promise<TestSummary>
 
     if (tc.setupCmds.length > 0) {
       const setup = await runner.setup();
+      cancelled();
       if (!setup.ok) throw new RedError("setup command failed (" + (setup.failedCmd ?? "?") + "):\n" + tail(setup.output, 4000));
     }
 
-    const session = opts.session ?? (await openSavantSession(run, { fetch: opts.fetch }));
+    const session = opts.session ?? (await openSavantSession(run, { fetch: opts.fetch, ...(opts.signal ? { signal: opts.signal } : {}) }));
     const files = new Map<string, string>();
     const expected = redFileList(ir, preset, [...protectedPaths]);
 
@@ -128,7 +134,9 @@ export async function red(run: Run, opts: RedOptions = {}): Promise<TestSummary>
     // build, healing up to MAX_HEAL_ROUNDS times
     let round = 0;
     for (;;) {
+      cancelled();
       const build = await runner.build();
+      cancelled();
       await run.events.emit({
         type: "build_result",
         payload: { phase: round === 0 ? "red" : "heal", ok: build.ok, durationMs: build.durationMs, errorCount: build.errors.length, outputTail: tail(build.output, 8000) },
@@ -152,6 +160,7 @@ export async function red(run: Run, opts: RedOptions = {}): Promise<TestSummary>
 
     // baseline test run: everything should fail
     const result = await runner.test();
+    cancelled();
     const summary = TestSummary.parse(summarizeTests(result, ir.modules));
     await run.events.emit({ type: "red_baseline", payload: { passed: summary.passed, failed: summary.failed, total: summary.total } });
     await run.events.emit({

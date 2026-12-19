@@ -1,0 +1,408 @@
+$ submigrate lift <RUN_B> --review
+[exit 2]
+--- stdout
+▸ LIFT    Savant (cold) 1,000 tok · 0% cached · $0.00 · <t>
+          → 3 modules · 2 waves · 30 vectors · toy (custom toolchain)
+  review mode: edit <BASE>/runs/<RUN_B>/ir/feature_ir.json then run `submigrate resume <RUN_B>`
+IR written for review: <BASE>/runs/<RUN_B>/ir/feature_ir.json
+edit it, then: submigrate resume <RUN_B>
+--- stderr
+
+
+$ submigrate resume <RUN_B>
+[exit 0]
+--- stdout
+          → 3 modules · 2 waves · 30 vectors · toy (custom toolchain)
+IR re-checked ok
+  wrote check.js, runtests.js
+  ⇠ Savant red 95.0% cached · $0.00 · <t>
+  ✎ Savant wrote 6 files: src/alpha.js, test/alpha.test.js, src/beta.js +3
+  $ node check.js   (in workspace/)
+  $ node runtests.js   (in workspace/)
+▸ RED     build ok · 0/5 tests passing
+▸ TESTS   0/5 (red)
+  ⚠ RED baseline: only 5 tests for 3 modules (wanted at least 9)
+  worker: savant — one warm Savant call per module attempt
+  $ node check.js   (in workspace/)
+  build heal ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   0/5 (heal)
+▸ WAVE 1  alpha, beta
+  ⇠ Savant worker 95.0% cached · $0.00 · <t>
+  ✎ alpha wrote 1 file: src/alpha.js
+  · alpha: DONE: wrote alpha.
+  ⇠ Savant worker 95.0% cached · $0.00 · <t>
+  ✎ beta wrote 1 file: src/beta.js
+  · beta: DONE: wrote beta.
+  $ node check.js   (in workspace/)
+  build wave 1 ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   2/5 (wave 1)
+  ↻ beta healing (attempt 2)
+  ⇠ Savant worker 95.0% cached · $0.00 · <t>
+  ✎ beta wrote 1 file: src/beta.js
+  · beta: DONE: fixed beta.
+  $ node check.js   (in workspace/)
+  build wave 1 ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   4/5 (wave 1)
+  ✓ alpha green
+  ✓ beta green
+▸ WAVE 2  gamma
+  ⇠ Savant worker 95.0% cached · $0.00 · <t>
+  ✎ gamma wrote 1 file: src/gamma.js
+  · gamma: DONE: wrote gamma.
+  $ node check.js   (in workspace/)
+  build wave 2 ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   5/5 GREEN (wave 2)
+  ✓ gamma green
+  ⇠ Savant fixtures 95.0% cached · $0.00 · <t>
+  fixtures: the original has no data-driven test fixtures
+  $ node check.js   (in workspace/)
+  build final ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   5/5 GREEN (final)
+lower finished: 5/5 tests passing
+  ⇠ Savant oracles 95.0% cached · $0.00 · <t>
+  ✎ Savant wrote 2 files: oracle/submigrate_oracle_source.js, oracle.js
+  $ node check.js
+  build verify ok · <t>
+  running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+▸ VERIFY  21/30 parity · source <t> vs toy <t> (in-process) · 2.0× faster
+  parity 21/30 · source <t> · target <t>
+  $ node runtests.js
+▸ TESTS   5/5 GREEN (verify)
+  ⇠ Savant mismatch-fix 95.0% cached · $0.00 · <t>
+  ✎ Savant wrote 1 file: src/gamma.js
+  $ node runtests.js
+▸ TESTS   5/5 GREEN (verify)
+  $ node check.js
+  build verify ok · <t>
+  running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+  ⚑ Savant fix · 1 file · equivalence: 21 → 30 of 30 vectors match
+▸ VERIFY  30/30 parity (round 1) · source <t> vs toy <t> (in-process) · 2.0× faster
+verify finished: 30/30 vectors match (100%) · python → toy · source <t> vs target <t> (in-process, 50 iterations, median of 3) · 2× faster
+▸ DONE    GREEN · Savant $0.00 · warm cache hit 95.0% · workers $0.00
+--- stderr
+
+
+$ submigrate resume <RUN_B>
+[exit 0]
+--- stdout
+nothing to run: those stages are already done (use --force to redo them)
+▸ DONE    GREEN · Savant $0.00 · warm cache hit 95.0% · workers $0.00
+--- stderr
+
+
+$ submigrate lower <RUN_B>
+[exit 0]
+--- stdout
+  worker: savant — one warm Savant call per module attempt
+  $ node check.js   (in workspace/)
+  build heal ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   5/5 GREEN (heal)
+  wave 1: every module is already green, skipping
+  wave 2: every module is already green, skipping
+  $ node check.js   (in workspace/)
+  build final ok · <t>
+  $ node runtests.js   (in workspace/)
+▸ TESTS   5/5 GREEN (final)
+lower finished: 5/5 tests passing
+--- stderr
+
+
+$ submigrate verify <RUN_B> --loose-errors
+[exit 0]
+--- stdout
+  reusing the oracle programs from an earlier verify (use --regenerate-oracles to rewrite them)
+  $ node check.js
+  build verify ok · <t>
+  running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+▸ VERIFY  30/30 parity · source <t> vs target <t> (in-process) · 2.0× faster
+  parity 30/30 · source <t> · target <t>
+  $ node runtests.js
+▸ TESTS   5/5 GREEN (verify)
+verify finished: 30/30 vectors match (100%) · python → toy · source <t> vs target <t> (in-process, 50 iterations, median of 3) · 2× faster
+--- stderr
+
+
+$ submigrate --json verify <RUN_B>
+[exit 0]
+--- stdout
+{"v":1,"seq":148,"ts":"<t>","runId":"<RUN_B>","type":"stage_started","payload":{"stage":"verify"}}
+{"v":1,"seq":149,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"reusing the oracle programs from an earlier verify (use --regenerate-oracles to rewrite them)"}}
+{"v":1,"seq":150,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node check.js"}}
+{"v":1,"seq":151,"ts":"<t>","runId":"<RUN_B>","type":"build_result","payload":{"phase":"verify","ok":true,"durationMs":"<t>","errorCount":0,"outputTail":""}}
+{"v":1,"seq":152,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations"}}
+{"v":1,"seq":153,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node submigrate_oracle_source.js"}}
+{"v":1,"seq":154,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node oracle.js"}}
+{"v":1,"seq":155,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node submigrate_oracle_source.js"}}
+{"v":1,"seq":156,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node oracle.js"}}
+{"v":1,"seq":157,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node submigrate_oracle_source.js"}}
+{"v":1,"seq":158,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node oracle.js"}}
+{"v":1,"seq":159,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>"}}
+{"v":1,"seq":160,"ts":"<t>","runId":"<RUN_B>","type":"equivalence_result","payload":{"round":0,"vectors":30,"matched":30,"parityPct":100,"sourceMs":20,"targetMs":10,"speedupX":2}}
+{"v":1,"seq":161,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"parity 30/30 · source <t> · target <t>"}}
+{"v":1,"seq":162,"ts":"<t>","runId":"<RUN_B>","type":"log","payload":{"level":"info","message":"$ node runtests.js"}}
+{"v":1,"seq":163,"ts":"<t>","runId":"<RUN_B>","type":"test_progress","payload":{"phase":"verify","passed":5,"failed":0,"total":5,"byModule":{"alpha":{"passed":2,"total":2},"beta":{"passed":2,"total":2},"gamma":{"passed":1,"total":1}}}}
+{"v":1,"seq":164,"ts":"<t>","runId":"<RUN_B>","type":"totals","payload":{"savant":{"calls":9,"promptTokens":9000,"cachedTokens":7600,"completionTokens":360,"reasoningTokens":90,"costUsd":0.0003960000000000001,"warmPromptTokens":8000,"warmCachedTokens":7600},"workers":{"calls":0,"inputTokens":0,"outputTokens":0,"costUsd":0},"tests":{"passed":5,"failed":0,"total":5},"parity":{"matched":30,"total":30},"speedupX":2}}
+{"v":1,"seq":165,"ts":"<t>","runId":"<RUN_B>","type":"stage_finished","payload":{"stage":"verify","status":"done","durationMs":"<t>"}}
+--- stderr
+  reusing the oracle programs from an earlier verify (use --regenerate-oracles to rewrite them)
+  $ node check.js
+  build verify ok · <t>
+  running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  $ node submigrate_oracle_source.js
+  $ node oracle.js
+  timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+▸ VERIFY  30/30 parity · source <t> vs target <t> (in-process) · 2.0× faster
+  parity 30/30 · source <t> · target <t>
+  $ node runtests.js
+▸ TESTS   5/5 GREEN (verify)
+verify finished: 30/30 vectors match (100%) · python → toy · source <t> vs target <t> (in-process, 50 iterations, median of 3) · 2× faster
+
+$ submigrate --quiet verify <RUN_B>
+[exit 0]
+--- stdout
+
+--- stderr
+verify finished: 30/30 vectors match (100%) · python → toy · source <t> vs target <t> (in-process, 50 iterations, median of 3) · 2× faster
+
+$ submigrate lower <RUN_C>
+[exit 1]
+--- stdout
+
+--- stderr
+error: cannot run lower: red has not finished (run: submigrate red <RUN_C>)
+
+$ submigrate verify no-such-run
+[exit 3]
+--- stdout
+
+--- stderr
+error: ConfigError: run not found: no-such-run
+
+--- Savant tasks, in order
+LIFT
+RED BASELINE
+IMPLEMENT ONE MODULE
+IMPLEMENT ONE MODULE
+FIX ONE MODULE
+IMPLEMENT ONE MODULE
+ORIGINAL TEST FIXTURES
+ORACLES
+MISMATCH FIX
+
+--- events.jsonl
+B 1 run_started
+B 2 stage_finished pack done
+B 3 stage_started lift 
+B 4 savant_call lift
+B 5 totals
+B 6 ir_lifted
+B 7 log info review mode: edit <BASE>/runs/<RUN_B>/ir/feature_ir.json then run `submigrate resume <RUN_B>`
+B 8 stage_finished lift done
+B 9 ir_lifted
+B 10 stage_started red 
+B 11 log info wrote check.js, runtests.js
+B 12 savant_call red
+B 13 totals
+B 14 files_written
+B 15 log info $ node check.js   (in workspace/)
+B 16 build_result
+B 17 log info $ node runtests.js   (in workspace/)
+B 18 red_baseline
+B 19 test_progress
+B 20 log warn RED baseline: only 5 tests for 3 modules (wanted at least 9)
+B 21 totals
+B 22 stage_finished red done
+B 23 stage_started lower 
+B 24 log info worker: savant — one warm Savant call per module attempt
+B 25 log info $ node check.js   (in workspace/)
+B 26 build_result
+B 27 log info $ node runtests.js   (in workspace/)
+B 28 test_progress
+B 29 wave_started
+B 30 module_status alpha coding #1
+B 31 savant_call worker
+B 32 totals
+B 33 files_written
+B 34 worker_note
+B 35 module_status beta coding #1
+B 36 savant_call worker
+B 37 totals
+B 38 files_written
+B 39 worker_note
+B 40 log info $ node check.js   (in workspace/)
+B 41 build_result
+B 42 log info $ node runtests.js   (in workspace/)
+B 43 test_progress
+B 44 module_status beta healing #2
+B 45 savant_call worker
+B 46 totals
+B 47 files_written
+B 48 worker_note
+B 49 log info $ node check.js   (in workspace/)
+B 50 build_result
+B 51 log info $ node runtests.js   (in workspace/)
+B 52 test_progress
+B 53 module_status alpha green #1
+B 54 module_status beta green #2
+B 55 totals
+B 56 wave_started
+B 57 module_status gamma coding #1
+B 58 savant_call worker
+B 59 totals
+B 60 files_written
+B 61 worker_note
+B 62 log info $ node check.js   (in workspace/)
+B 63 build_result
+B 64 log info $ node runtests.js   (in workspace/)
+B 65 test_progress
+B 66 module_status gamma green #1
+B 67 totals
+B 68 savant_call fixtures
+B 69 totals
+B 70 log info fixtures: the original has no data-driven test fixtures
+B 71 log info $ node check.js   (in workspace/)
+B 72 build_result
+B 73 log info $ node runtests.js   (in workspace/)
+B 74 test_progress
+B 75 totals
+B 76 stage_finished lower done
+B 77 stage_started verify 
+B 78 savant_call oracles
+B 79 totals
+B 80 files_written
+B 81 log info $ node check.js
+B 82 build_result
+B 83 log info running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+B 84 log info $ node submigrate_oracle_source.js
+B 85 log info $ node oracle.js
+B 86 log info $ node submigrate_oracle_source.js
+B 87 log info $ node oracle.js
+B 88 log info $ node submigrate_oracle_source.js
+B 89 log info $ node oracle.js
+B 90 log info timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+B 91 equivalence_result
+B 92 log info parity 21/30 · source <t> · target <t>
+B 93 log info $ node runtests.js
+B 94 test_progress
+B 95 savant_call mismatch-fix
+B 96 totals
+B 97 files_written
+B 98 log info $ node runtests.js
+B 99 test_progress
+B 100 log info $ node check.js
+B 101 build_result
+B 102 log info running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+B 103 log info $ node submigrate_oracle_source.js
+B 104 log info $ node oracle.js
+B 105 log info $ node submigrate_oracle_source.js
+B 106 log info $ node oracle.js
+B 107 log info $ node submigrate_oracle_source.js
+B 108 log info $ node oracle.js
+B 109 log info timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+B 110 escalation
+B 111 equivalence_result
+B 112 totals
+B 113 stage_finished verify done
+B 114 run_finished green
+B 115 run_finished green
+B 116 stage_started lower 
+B 117 log info worker: savant — one warm Savant call per module attempt
+B 118 log info $ node check.js   (in workspace/)
+B 119 build_result
+B 120 log info $ node runtests.js   (in workspace/)
+B 121 test_progress
+B 122 log info wave 1: every module is already green, skipping
+B 123 log info wave 2: every module is already green, skipping
+B 124 log info $ node check.js   (in workspace/)
+B 125 build_result
+B 126 log info $ node runtests.js   (in workspace/)
+B 127 test_progress
+B 128 totals
+B 129 stage_finished lower done
+B 130 stage_started verify 
+B 131 log info reusing the oracle programs from an earlier verify (use --regenerate-oracles to rewrite them)
+B 132 log info $ node check.js
+B 133 build_result
+B 134 log info running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+B 135 log info $ node submigrate_oracle_source.js
+B 136 log info $ node oracle.js
+B 137 log info $ node submigrate_oracle_source.js
+B 138 log info $ node oracle.js
+B 139 log info $ node submigrate_oracle_source.js
+B 140 log info $ node oracle.js
+B 141 log info timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+B 142 equivalence_result
+B 143 log info parity 30/30 · source <t> · target <t>
+B 144 log info $ node runtests.js
+B 145 test_progress
+B 146 totals
+B 147 stage_finished verify done
+B 148 stage_started verify 
+B 149 log info reusing the oracle programs from an earlier verify (use --regenerate-oracles to rewrite them)
+B 150 log info $ node check.js
+B 151 build_result
+B 152 log info running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+B 153 log info $ node submigrate_oracle_source.js
+B 154 log info $ node oracle.js
+B 155 log info $ node submigrate_oracle_source.js
+B 156 log info $ node oracle.js
+B 157 log info $ node submigrate_oracle_source.js
+B 158 log info $ node oracle.js
+B 159 log info timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+B 160 equivalence_result
+B 161 log info parity 30/30 · source <t> · target <t>
+B 162 log info $ node runtests.js
+B 163 test_progress
+B 164 totals
+B 165 stage_finished verify done
+B 166 stage_started verify 
+B 167 log info reusing the oracle programs from an earlier verify (use --regenerate-oracles to rewrite them)
+B 168 log info $ node check.js
+B 169 build_result
+B 170 log info running the original (python) and the migrated (toy) oracle on 30 vectors × 50 iterations
+B 171 log info $ node submigrate_oracle_source.js
+B 172 log info $ node oracle.js
+B 173 log info $ node submigrate_oracle_source.js
+B 174 log info $ node oracle.js
+B 175 log info $ node submigrate_oracle_source.js
+B 176 log info $ node oracle.js
+B 177 log info timing (3 runs each, median): source 20.0/20.0/<t> · target 10.0/10.0/<t>
+B 178 equivalence_result
+B 179 log info parity 30/30 · source <t> · target <t>
+B 180 log info $ node runtests.js
+B 181 test_progress
+B 182 totals
+B 183 stage_finished verify done
+C 1 run_started
+C 2 stage_finished pack done

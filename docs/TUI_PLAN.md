@@ -208,7 +208,7 @@ Each step ends with a gate. Commit and push after each step, following `CLAUDE.m
 
 **Gate:** replaying `jmespath-py-go-20261219-101436` ends on the same numbers as the run's reports (`tests-final.json`, `fixtures.json`, `equivalence_report.json`; `submigrate status` still shows the RED baseline): tests 60/60, fixtures 901/901, parity 59/59, speedup 2.57×, Savant $1.26. The layout holds at 80×24 and 200×60 and while the terminal is resized.
 
-### T2: Orchestration refactor (no UI change)
+### T2: Orchestration refactor (no UI change) ✅ done 2026-12-19
 - Steps 1–4 from 4.3, plus the events tail helper (4.4) and `copyRunFolder` moved into core.
 - Tests: the existing `stages.test.ts` still passes. New tests cover `onReview`, abort between waves, and abort during a Savant call.
 

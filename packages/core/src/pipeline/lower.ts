@@ -5,6 +5,7 @@ import { looksLikePlaceholder, parseFileBlocks } from "../llm/fileblocks";
 import { directWorkerTask, escalationTask, tailText, workerSystem, type TaskFile } from "../llm/prompts-lower";
 import { redactError } from "../util/redact";
 import { tail } from "../util/proc";
+import { asCancellation, isCancellation, RunCancelledError, throwIfCancelled } from "../util/cancel";
 import { safeWriteFile, ToolchainRunner, type TestRunResult } from "../toolchain/runner";
 import { groupErrorsByModule, parseCompileErrors, type CompileError } from "../toolchain/errors";
 import { attributeTest, summarizeTests } from "../toolchain/attribution";
@@ -44,6 +45,11 @@ export interface LowerOptions {
   concurrency?: number;
   /** Run the original project's data-driven fixtures after the waves (default true). */
   fixtures?: boolean;
+  /**
+   * Cancels the stage at the next safe point: between waves, build/fix rounds and module attempts (an in-flight model call
+   * is aborted, a running build or test is killed). Throws RunCancelledError; the stage is marked failed so `resume` runs it again.
+   */
+  signal?: AbortSignal;
 }
 
 export interface LowerResult {
@@ -91,7 +97,7 @@ async function pool<T>(items: readonly T[], n: number, fn: (t: T) => Promise<voi
     }
   });
   await Promise.all(lanes);
-  if (errors.length > 0) throw errors.find((e) => e instanceof BudgetExceededError) ?? errors[0];
+  if (errors.length > 0) throw errors.find((e) => e instanceof RunCancelledError) ?? errors.find((e) => e instanceof BudgetExceededError) ?? errors[0];
 }
 
 /** Errors as short "file:line: message" lines. */
@@ -128,7 +134,13 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
   const say = (message: string, level: "info" | "warn" = "info"): void => {
     void run.events.emit({ type: "log", payload: { level, message } }).catch(() => undefined);
   };
-  const runner = new ToolchainRunner(tc, ws, run.cfg.limits, { onCommand: (cmd) => say("$ " + cmd + "   (in workspace/)") });
+  const signal = opts.signal;
+  const cancelled = (): void => throwIfCancelled(signal);
+  /** A worker or Savant error that is really the cancellation: rethrow it as RunCancelledError. */
+  const rethrowCancel = (e: unknown): void => {
+    if (isCancellation(e, signal)) throw asCancellation(e);
+  };
+  const runner = new ToolchainRunner(tc, ws, run.cfg.limits, { onCommand: (cmd) => say("$ " + cmd + "   (in workspace/)"), ...(signal ? { signal } : {}) });
   const modById = new Map(ir.modules.map((m) => [m.id, m]));
   const waves = computeWaves(ir.modules);
   const waveNo = waveOf(waves);
@@ -158,7 +170,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
   };
 
   let session: SavantSession | undefined = opts.session;
-  const getSession = async (): Promise<SavantSession> => (session ??= await openSavantSession(run, { fetch: opts.fetch }));
+  const getSession = async (): Promise<SavantSession> => (session ??= await openSavantSession(run, { fetch: opts.fetch, ...(signal ? { signal } : {}) }));
   // The "savant" worker is one warm Savant call per attempt (the archive already holds the whole repo): no tool loop.
   const direct = !opts.worker && run.cfg.worker.kind === "savant";
   const worker = direct ? undefined : (opts.worker ?? createWorker(run.cfg, opts.fetch ? { fetch: opts.fetch } : {}));
@@ -179,12 +191,14 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
   const check = async (phase: "wave" | "heal" | "final", wave?: number): Promise<CheckResult> => {
     const w = wave !== undefined ? { wave } : {};
     const build = await runner.build();
+    cancelled(); // a cancelled build was killed: its result means nothing
     await run.events.emit({
       type: "build_result",
       payload: { phase, ...w, ok: build.ok, durationMs: build.durationMs, errorCount: build.errors.length, outputTail: tail(build.output, 8000) },
     });
     if (!build.ok) return { ok: false, errors: build.errors, output: build.output };
     const test = await runner.test();
+    cancelled();
     if (test.buildFailed) {
       const errors = parseCompileErrors(tc.language, test.output);
       await run.events.emit({
@@ -222,6 +236,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
 
   // ── savant worker: one warm call returns the whole module file ─
   const directTurn = async (c: ModCtx, status: "coding" | "healing", problem?: string): Promise<void> => {
+    cancelled();
     guardBudget();
     c.attempts++;
     await setStatus(c, status);
@@ -257,6 +272,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       if (done) await run.events.emit({ type: "worker_note", payload: { moduleId: c.mod.id, text: done.slice(0, 300) } });
     } catch (e) {
       if (e instanceof BudgetExceededError) throw e;
+      rethrowCancel(e);
       say(c.mod.id + ": savant worker attempt " + c.attempts + " failed: " + redactError(e), "warn");
     }
   };
@@ -264,6 +280,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
   // ── one worker turn (first try or fix) ────────────────────────
   const workerTurn = async (c: ModCtx, text: string, status: "coding" | "healing"): Promise<void> => {
     if (!worker) throw new Error("no tool-loop worker configured");
+    cancelled();
     guardBudget();
     c.attempts++;
     await setStatus(c, status);
@@ -292,13 +309,14 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       }
     };
     try {
-      const res = await worker.send(c.conv, text, { maxTurns: MAX_WORKER_TURNS, onTool, onMessage: toolbox.onMessage });
+      const res = await worker.send(c.conv, text, { maxTurns: MAX_WORKER_TURNS, onTool, onMessage: toolbox.onMessage, ...(signal ? { signal } : {}) });
       await addWorkerTotals(res.turns, res.usage, res.costUsd);
       const note = res.finalText.trim().replace(/\s+/g, " ");
       if (note) await run.events.emit({ type: "worker_note", payload: { moduleId: c.mod.id, text: note.slice(0, 300) } });
       if (toolbox.written().length === 0) say(c.mod.id + ": the worker wrote no file this turn (stop: " + res.stopReason + ")", "warn");
     } catch (e) {
       if (e instanceof BudgetExceededError) throw e;
+      rethrowCancel(e);
       say(c.mod.id + ": worker attempt " + c.attempts + " failed: " + redactError(e), "warn");
     } finally {
       await toolbox.flush();
@@ -307,6 +325,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
 
   // ── Savant escalation ─────────────────────────────────────────
   const escalate = async (c: ModCtx, failureOutput: string, reason: string): Promise<void> => {
+    cancelled();
     guardBudget();
     c.escalations++;
     await setStatus(c, "escalated", reason);
@@ -330,6 +349,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       text = res.text;
     } catch (e) {
       if (e instanceof BudgetExceededError) throw e;
+      rethrowCancel(e);
       say(c.mod.id + ": escalation failed: " + redactError(e), "warn");
       return;
     }
@@ -429,6 +449,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
   let stoppedReason: string | undefined;
   try {
     for (const waveIds of waves) {
+      cancelled();
       const waveIdx = waveNo[waveIds[0]!] ?? 0;
       const wave = waveIdx + 1; // shown to humans 1-based; run.json keeps the 0-based index from lift
       const todo = waveIds.filter((id) => {
@@ -452,6 +473,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
       });
 
       for (let round = 0; ; round++) {
+        cancelled();
         const r = await check("wave", wave);
         if (!r.ok) {
           const groups = groupErrorsByModule(r.errors, ir.modules);
@@ -531,7 +553,7 @@ async function lowerWith(run: Run, ir: FeatureIR, opts: LowerOptions): Promise<L
     }
     // ── the original's data-driven test fixtures ─────────────────
     if (opts.fixtures !== false) {
-      await runFixtures({ run, ir, getSession, check: () => check("heal"), say, guardBudget });
+      await runFixtures({ run, ir, getSession, check: () => check("heal"), say, guardBudget, ...(signal ? { signal } : {}) });
     }
   } catch (e) {
     if (!(e instanceof BudgetExceededError)) throw e;

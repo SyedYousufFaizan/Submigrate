@@ -32,6 +32,8 @@ export interface LiftOptions {
   hostToolchains?: DetectedToolchain[];
   /** Test hook. */
   session?: SavantSession;
+  /** Cancels the stage (RunCancelledError); the stage is marked failed so `resume` runs it again. */
+  signal?: AbortSignal;
 }
 
 export interface LiftChecked {
@@ -195,7 +197,7 @@ export async function lift(run: Run, opts: LiftOptions = {}): Promise<FeatureIR>
   await run.setStage("lift", "running");
   try {
     if (run.state.stages.pack.status !== "done") throw new Error("pack has not finished for this run; run `submigrate pack` (or `submigrate resume " + run.id + "`) first");
-    const session = opts.session ?? (await openSavantSession(run, { fetch: opts.fetch }));
+    const session = opts.session ?? (await openSavantSession(run, { fetch: opts.fetch, ...(opts.signal ? { signal: opts.signal } : {}) }));
     const target = run.state.target;
     const hosts = opts.hostToolchains ?? (await detectToolchains());
     const task = liftTask({

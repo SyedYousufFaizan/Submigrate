@@ -2,6 +2,7 @@
 import OpenAI from "openai";
 import { requireSubqKey, ConfigError, type Config } from "../../config";
 import { workerCost } from "../../util/cost";
+import { raceCancel, RunCancelledError, throwIfCancelled } from "../../util/cancel";
 import type { RateLimiter } from "../ratelimit";
 import { runTool, type ToolDef, type WorkerClient, type WorkerConversation, type WorkerSendOptions, type WorkerSendResult } from "./types";
 
@@ -83,11 +84,24 @@ export class OpenAICompatWorker implements WorkerClient {
         ...(tools.length > 0 ? { tools, tool_choice: "auto" } : {}),
         ...(this.kind === "savant-low" ? { reasoning_effort: "low", max_tokens: SAVANT_LOW_MAX_TOKENS } : {}),
       };
+      throwIfCancelled(opts.signal);
       const est = Math.ceil(JSON.stringify(body).length / 4);
-      const release = this.limiter ? await this.limiter.acquire(est) : undefined;
+      let release: (() => void) | undefined;
+      if (this.limiter) {
+        const acquiring = this.limiter.acquire(est);
+        try {
+          release = await raceCancel(acquiring, opts.signal);
+        } catch (e) {
+          void acquiring.then((r) => r()); // cancelled while waiting: give the slot back once it arrives
+          throw e;
+        }
+      }
       let resp: Record<string, unknown>;
       try {
-        resp = (await this.client.chat.completions.create(body as never)) as unknown as Record<string, unknown>;
+        resp = (await this.client.chat.completions.create(body as never, opts.signal ? { signal: opts.signal } : undefined)) as unknown as Record<string, unknown>;
+      } catch (err) {
+        if (opts.signal?.aborted) throw new RunCancelledError();
+        throw err;
       } finally {
         release?.();
       }
@@ -113,6 +127,7 @@ export class OpenAICompatWorker implements WorkerClient {
         break;
       }
       for (const call of toolCalls) {
+        throwIfCancelled(opts.signal);
         const fn = (call.function ?? {}) as Record<string, unknown>;
         const name = typeof fn.name === "string" ? fn.name : "";
         let input: unknown;

@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { ClaudeEffort } from "@submigrate/schemas";
 import type { Config } from "../../config";
 import { workerCost } from "../../util/cost";
+import { RunCancelledError, throwIfCancelled } from "../../util/cancel";
 import { runTool, type ToolDef, type WorkerClient, type WorkerConversation, type WorkerSendOptions, type WorkerSendResult } from "./types";
 
 const MAX_TOKENS = 64_000;
@@ -61,6 +62,7 @@ export class ClaudeWorker implements WorkerClient {
     let stopReason = "max_turns";
 
     while (turns < opts.maxTurns) {
+      throwIfCancelled(opts.signal);
       const stream = this.client.beta.messages.stream({
         model: this.model,
         max_tokens: MAX_TOKENS,
@@ -71,7 +73,7 @@ export class ClaudeWorker implements WorkerClient {
         output_config: { effort: this.effort },
         betas: [FALLBACK_BETA],
         fallbacks: "default",
-      });
+      }, opts.signal ? { signal: opts.signal } : undefined);
       if (opts.onText) {
         const onText = opts.onText;
         stream.on("text", (delta) => onText(delta));
@@ -82,6 +84,7 @@ export class ClaudeWorker implements WorkerClient {
         message = await stream.finalMessage();
         jsonRetries = 0;
       } catch (err) {
+        if (opts.signal?.aborted) throw new RunCancelledError();
         // Unparseable eager tool input or a dropped connection: re-issue the turn. API errors are rethrown.
         if (err instanceof Anthropic.APIError || jsonRetries++ >= 2) throw err;
         continue;
@@ -125,6 +128,7 @@ export class ClaudeWorker implements WorkerClient {
       // Run every tool call of this turn; return ALL results in ONE user message.
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const call of toolUses) {
+        throwIfCancelled(opts.signal);
         const r = await runTool(conv.tools, call.name, call.input, opts.onTool);
         results.push({ type: "tool_result", tool_use_id: call.id, content: r.content, ...(r.isError ? { is_error: true } : {}) });
       }

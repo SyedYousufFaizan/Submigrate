@@ -5,6 +5,7 @@ import type { SavantCallRecord, SavantEffort, SavantPurpose, SavantUsage } from 
 import { requireSubqKey, type Config } from "../config";
 import { SYSTEM_PROMPT } from "../llm/system-prompt";
 import { savantCost } from "../util/cost";
+import { raceCancel, RunCancelledError } from "../util/cancel";
 import { RateLimiter } from "./ratelimit";
 
 const MiB = 1024 * 1024;
@@ -43,6 +44,8 @@ export interface SavantCallRequest {
   maxTokens: number;
   /** Override the warm/cold decision (default: warm if a prefix call already succeeded in this client). */
   warm?: boolean;
+  /** Cancel the call: an in-flight request is aborted and RunCancelledError is thrown (a call record with the error is still written). */
+  signal?: AbortSignal;
 }
 
 export interface SavantCallResult {
@@ -160,6 +163,8 @@ export class SavantClient {
   }
 
   async call(req: SavantCallRequest): Promise<SavantCallResult> {
+    const signal = req.signal;
+    if (signal?.aborted) throw new RunCancelledError();
     const n = this.nextN++;
     const startedAtMs = this.now();
     const startedAt = new Date(startedAtMs).toISOString();
@@ -183,6 +188,7 @@ export class SavantClient {
     }
     const requestBytes = Buffer.byteLength(JSON.stringify(body), "utf8");
     const headers: Record<string, string> = req.prefix ? { "x-session-id": req.prefix.cacheKey } : {};
+    const reqOpts = signal ? { headers, signal } : { headers };
 
     const base = {
       n,
@@ -208,16 +214,23 @@ export class SavantClient {
       let tries429 = 0;
       let tries5xx = 0;
       for (;;) {
-        const release = await this.limiter.acquire(estTokens, (ms) =>
+        const acquiring = this.limiter.acquire(estTokens, (ms) =>
           this.opts.onLog?.("info", "waiting for SubQ rate limit, ~" + Math.ceil(ms / 1000) + " s"),
         );
+        let release: () => void;
+        try {
+          release = await raceCancel(acquiring, signal);
+        } catch (e) {
+          void acquiring.then((r) => r()); // cancelled while waiting: give the slot back once it arrives
+          throw e;
+        }
         const attemptStart = this.now();
         text = "";
         ttftMs = null;
         let rawUsage: Record<string, unknown> | null = null;
         try {
           if (this.stream) {
-            const s = (await this.client.chat.completions.create(body as never, { headers })) as unknown as AsyncIterable<
+            const s = (await this.client.chat.completions.create(body as never, reqOpts)) as unknown as AsyncIterable<
               Record<string, unknown>
             >;
             for await (const chunk of s) {
@@ -234,7 +247,7 @@ export class SavantClient {
               if (u) rawUsage = u;
             }
           } else {
-            const resp = (await this.client.chat.completions.create(body as never, { headers })) as unknown as Record<
+            const resp = (await this.client.chat.completions.create(body as never, reqOpts)) as unknown as Record<
               string,
               unknown
             >;
@@ -246,7 +259,7 @@ export class SavantClient {
         } catch (err) {
           release();
           const status = err instanceof OpenAI.APIError ? err.status : undefined;
-          const aborted = err instanceof OpenAI.APIUserAbortError;
+          const aborted = err instanceof OpenAI.APIUserAbortError || signal?.aborted === true;
           if (!aborted && status === 429 && ++tries429 < MAX_429_TRIES) {
             const fromHeader = retryAfterMs(err as InstanceType<typeof OpenAI.APIError>, this.now());
             const wait = fromHeader ?? (BACKOFF_MS[tries429 - 1] ?? 40_000) + this.random() * 1000;
@@ -254,7 +267,7 @@ export class SavantClient {
               "warn",
               "SubQ rate limited (429), retrying in " + (wait / 1000).toFixed(1) + " s (try " + (tries429 + 1) + "/" + MAX_429_TRIES + ")",
             );
-            await this.sleep(wait);
+            await raceCancel(this.sleep(wait), signal);
             continue;
           }
           const retryable5xx =
@@ -266,7 +279,7 @@ export class SavantClient {
               "warn",
               "SubQ error (" + errMessage(err) + "), retrying in " + (wait / 1000).toFixed(1) + " s (try " + (tries5xx + 1) + "/" + MAX_5XX_TRIES + ")",
             );
-            await this.sleep(wait);
+            await raceCancel(this.sleep(wait), signal);
             continue;
           }
           throw err;
@@ -288,6 +301,7 @@ export class SavantClient {
         break;
       }
     } catch (err) {
+      const cancelled = signal?.aborted === true || err instanceof RunCancelledError;
       const record: SavantCallRecord = {
         ...base,
         responseText: text,
@@ -295,9 +309,10 @@ export class SavantClient {
         costUsd: 0,
         ttftMs,
         durationMs: this.now() - startedAtMs,
-        error: errMessage(err),
+        error: cancelled ? "run cancelled" : errMessage(err),
       };
       await this.opts.onRecord?.(record);
+      if (cancelled) throw err instanceof RunCancelledError ? err : new RunCancelledError();
       if (err instanceof PayloadTooLargeError) throw err;
       const status = err instanceof OpenAI.APIError ? err.status : undefined;
       throw new SavantError("Savant call " + n + " (" + req.purpose + ") failed: " + errMessage(err), status);

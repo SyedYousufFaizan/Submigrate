@@ -10,6 +10,7 @@ import type { Run } from "../run";
 import { safeJoin } from "../util/paths";
 import { redactError } from "../util/redact";
 import { tail } from "../util/proc";
+import { asCancellation, isCancellation, throwIfCancelled } from "../util/cancel";
 import { compareResults } from "./compare";
 import { readIR } from "./lift";
 import { openSavantSession, type SavantSession } from "./savant-session";
@@ -32,6 +33,11 @@ export interface VerifyOptions {
   iterations?: number;
   /** Ask Savant for new oracle programs even when they already exist. */
   regenerateOracles?: boolean;
+  /**
+   * Cancels the stage at the next safe point: between rounds (an in-flight Savant call is aborted, a running oracle or test
+   * is killed). A mismatch fix that was not checked yet is put back first. Throws RunCancelledError; the stage is marked failed.
+   */
+  signal?: AbortSignal;
 }
 
 export interface VerifyResult {
@@ -83,9 +89,11 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
   const say = (message: string, level: "info" | "warn" = "info"): void => {
     void run.events.emit({ type: "log", payload: { level, message } }).catch(() => undefined);
   };
-  const runner = new ToolchainRunner(tc, ws, run.cfg.limits, { onCommand: (cmd) => say("$ " + cmd) });
+  const signal = opts.signal;
+  const cancelled = (): void => throwIfCancelled(signal);
+  const runner = new ToolchainRunner(tc, ws, run.cfg.limits, { onCommand: (cmd) => say("$ " + cmd), ...(signal ? { signal } : {}) });
   let session = opts.session;
-  const getSession = async (): Promise<SavantSession> => (session ??= await openSavantSession(run, { fetch: opts.fetch }));
+  const getSession = async (): Promise<SavantSession> => (session ??= await openSavantSession(run, { fetch: opts.fetch, ...(signal ? { signal } : {}) }));
 
   const srcOracleRel = SOURCE_ORACLE_DIR + src.oracleFile; // "oracle/<file>", relative to the run folder
   const tgtOracleRel = normRel(tc.oracleFile); // relative to the workspace
@@ -152,7 +160,9 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
   /** Build the target, run both oracles, compare every vector. */
   const runRound = async (): Promise<{ ok: true; round: Round } | { ok: false; failures: { which: "source" | "target"; cmd: string; output: string }[] }> => {
     const failures: { which: "source" | "target"; cmd: string; output: string }[] = [];
+    cancelled();
     const build = await runner.build();
+    cancelled(); // a killed build or oracle says nothing about the code
     await run.events.emit({
       type: "build_result",
       payload: { phase: "verify", ok: build.ok, durationMs: build.durationMs, errorCount: build.errors.length, outputTail: tail(build.output, 8000) },
@@ -164,7 +174,9 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
     const runSource = () => runner.runOracle(src.oracleCmd, input, { cwd: oracleDir, env: resolveEnv(src.env) });
     const runTarget = () => runner.runOracle(tc.oracleCmd, input, { cwd: ws });
     const s = await runSource();
+    cancelled();
     const t = await runTarget();
+    cancelled();
     if (!s.output) failures.push({ which: "source", cmd: src.oracleCmd, output: (s.error ?? "") + "\n" + s.stderr + "\n" + s.raw });
     if (!t.output) failures.push({ which: "target", cmd: tc.oracleCmd, output: (t.error ?? "") + "\n" + t.stderr + "\n" + t.raw });
     if (!s.output || !t.output) return { ok: false, failures };
@@ -172,7 +184,9 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
     const tTimes = [t.output.elapsedMs];
     for (let k = 1; k < TIMING_RUNS; k++) {
       const s2 = await runSource();
+      cancelled();
       const t2 = await runTarget();
+      cancelled();
       if (s2.output) sTimes.push(s2.output.elapsedMs);
       if (t2.output) tTimes.push(t2.output.elapsedMs);
     }
@@ -216,6 +230,7 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
 
   const runTests = async (): Promise<TestSummary | undefined> => {
     const t = await runner.test();
+    cancelled();
     if (t.buildFailed) return undefined;
     const summary = TestSummary.parse(summarizeTests(t, ir.modules));
     await run.events.emit({ type: "test_progress", payload: { phase: "verify", passed: summary.passed, failed: summary.failed, total: summary.total, byModule: summary.byModule } });
@@ -253,6 +268,7 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
   let fixRounds = 0;
   let baseline = await runTests();
   for (let round = 1; round <= MAX_FIX_ROUNDS && best.mismatches.length > 0; round++) {
+    cancelled();
     fixRounds = round;
     const allowed = [...moduleRels, tgtOracleRel, srcOracleRel];
     const files: TaskFile[] = [...moduleFiles(), ...oracleFiles()];
@@ -263,6 +279,7 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
       const res = await s.call("mismatch-fix", mismatchFixTask({ mismatches: shown, files, allowedPaths: allowed }), { effort: round === 1 ? "low" : "high", maxTokens: 64_000 });
       text = res.text;
     } catch (e) {
+      if (isCancellation(e, signal)) throw asCancellation(e);
       say("mismatch-fix call failed: " + redactError(e), "warn");
       break;
     }
@@ -289,7 +306,16 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
       say("mismatch-fix round " + round + " reverted: " + why, "warn");
       for (const [p, s] of snapshot) if (s.content !== undefined) safeWriteFile(s.root, p, s.content);
     };
-    const tests = await runTests();
+    /** Cancelled while the fix was being checked: never keep an unchecked fix. */
+    const checking = async <T>(p: Promise<T>): Promise<T> => {
+      try {
+        return await p;
+      } catch (e) {
+        if (isCancellation(e, signal)) for (const [p2, s] of snapshot) if (s.content !== undefined) safeWriteFile(s.root, p2, s.content);
+        throw e;
+      }
+    };
+    const tests = await checking(runTests());
     if (!tests) {
       await restore("the tests no longer build");
       continue;
@@ -298,7 +324,7 @@ async function verifyWith(run: Run, ir: FeatureIR, vectors: Vector[], opts: Veri
       await restore("fewer tests pass (" + tests.passed + " < " + baseline.passed + ")");
       continue;
     }
-    const again = await runRound();
+    const again = await checking(runRound());
     if (!again.ok || again.round.matched < best.matched) {
       await restore(!again.ok ? "an oracle stopped working" : "parity went down (" + again.round.matched + " < " + best.matched + ")");
       continue;

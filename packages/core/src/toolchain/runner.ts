@@ -12,6 +12,8 @@ import type { Preset } from "./presets";
 export interface RunnerHooks {
   /** Called with the exact command string right before it runs (print it: SPEC §13.2, §18). */
   onCommand?: (cmd: string) => void;
+  /** Cancels the run: a running command is killed (its result reads as failed), and no new command starts. */
+  signal?: AbortSignal;
 }
 
 export interface BuildResult {
@@ -110,6 +112,7 @@ export class ToolchainRunner {
       const runOpts: Parameters<typeof runCmd>[1] = { cwd: opts.cwd ?? this.workspaceDir, timeoutMs, allowedRoot: this.allowedRoot };
       if (opts.env) runOpts.env = opts.env;
       if (opts.stdin !== undefined) runOpts.stdin = opts.stdin;
+      if (this.hooks.signal) runOpts.signal = this.hooks.signal;
       return await runCmd(cmd, runOpts);
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e), durationMs: Date.now() - started };

@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { isInside } from "./paths";
+import { RunCancelledError } from "./cancel";
 
 export const ALLOWED_BINARIES: ReadonlySet<string> = new Set([
   "go", "cargo", "rustc", "rustup", "node", "bun", "bunx", "npm", "npx", "pnpm", "deno", "python3", "python", "uv", "pytest",
@@ -88,6 +89,8 @@ export interface RunCmdOptions {
   allowedRoot?: string;
   /** Max bytes kept per stream (head is kept). Default 32 MiB. */
   maxOutputBytes?: number;
+  /** Abort: kills the whole process group, like a timeout. An already aborted signal throws RunCancelledError without starting anything. */
+  signal?: AbortSignal;
 }
 
 export interface RunCmdResult {
@@ -99,6 +102,8 @@ export interface RunCmdResult {
   durationMs: number;
   timedOut: boolean;
   truncated: boolean;
+  /** Set when the process was killed because opts.signal aborted. */
+  cancelled?: true;
 }
 
 export async function runCmd(cmd: string | string[], opts: RunCmdOptions): Promise<RunCmdResult> {
@@ -112,6 +117,7 @@ export async function runCmd(cmd: string | string[], opts: RunCmdOptions): Promi
     throw new CommandRejectedError("working directory outside the allowed root: " + cwd);
   }
   const max = opts.maxOutputBytes ?? 32 * 1024 * 1024;
+  if (opts.signal?.aborted) throw new RunCancelledError();
   const started = performance.now();
 
   return await new Promise<RunCmdResult>((resolve, reject) => {
@@ -134,20 +140,31 @@ export async function runCmd(cmd: string | string[], opts: RunCmdOptions): Promi
       } else truncated = true;
     });
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
+    let cancelled = false;
+    const killGroup = (): void => {
       try {
         if (child.pid) process.kill(-child.pid, "SIGKILL");
       } catch {
         child.kill("SIGKILL");
       }
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup();
     }, opts.timeoutMs);
+    const onAbort = (): void => {
+      cancelled = true;
+      killGroup();
+    };
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
     child.on("error", (e) => {
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", onAbort);
       reject(new Error("failed to start " + bin + ": " + e.message));
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", onAbort);
       resolve({
         argv,
         exitCode: code,
@@ -157,6 +174,7 @@ export async function runCmd(cmd: string | string[], opts: RunCmdOptions): Promi
         durationMs: Math.round(performance.now() - started),
         timedOut,
         truncated,
+        ...(cancelled ? { cancelled: true as const } : {}),
       });
     });
     child.stdin.on("error", () => {});

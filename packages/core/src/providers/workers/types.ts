@@ -25,6 +25,8 @@ export interface WorkerSendOptions {
   onText?: (t: string) => void;
   /** Called with every provider-native message appended to conv.messages (user, assistant, tool results) — for transcripts. */
   onMessage?: (message: unknown) => void;
+  /** Cancels the turn: an in-flight model request is aborted and RunCancelledError is thrown; no new request or tool call starts. */
+  signal?: AbortSignal;
 }
 
 export interface WorkerSendResult {
