@@ -2,17 +2,15 @@
 
 Answers to SPEC §9.6. Fill in from real responses only.
 
-> **TODO (M0, 2026-12-19 ~10:08 IST):** `SUBQ_API_KEY` is not set (`.env` is missing), so `bun run submigrate ping`
-> exited 3 with "SUBQ_API_KEY is not set — add it to .env". None of the items below are verified yet.
-> Once the key is in `.env`, run `bun run submigrate ping --probe` (add `--json` for raw output) and fill in:
+> Verified 2026-12-19 10:25 IST with `bun run submigrate ping --probe` (model `subq-savant-1.4`; worker `savant-low` because no Claude key is set).
 
 | # | Question (SPEC §9.6) | How the probe answers it | Answer |
 |---|---|---|---|
-| 1 | Streaming works and returns usage in the last chunk | `ping` (streaming): "usage" line is non-empty; "usage keys" lists the raw field names | TODO |
-| 2 | Exact field names for cached and reasoning tokens | `ping` "usage keys" (flattened key paths, e.g. `prompt_tokens_details.cached_tokens`) | TODO |
-| 3 | Does `completion_tokens` already include reasoning tokens? | probe `max_tokens=60`: if completion_tokens ≤ 60 while reasoning_tokens > 0, reasoning is included → keep `reasoningSeparate=false` in `savantCost` | TODO |
-| 4 | `max_tokens` vs `max_completion_tokens` accepted | probe lines `max_tokens=60` / `max_completion_tokens=60` (accepted or HTTP error) | TODO |
-| 5 | Tool calling on `subq-savant-1.4` (savant-low worker) | probe "tool calling (savant-low)" — runs the real OpenAICompatWorker loop with one trivial tool | TODO |
+| 1 | Streaming works and returns usage in the last chunk | `ping` (streaming): "usage" line is non-empty; "usage keys" lists the raw field names | Yes. A streamed `pong` came back with usage on the last chunk (prompt 172, completion 28, reasoning 24). Time to first token was 0.89–1.43 s. Non-streaming calls return usage too. |
+| 2 | Exact field names for cached and reasoning tokens | `ping` "usage keys" (flattened key paths, e.g. `prompt_tokens_details.cached_tokens`) | `prompt_tokens`, `completion_tokens`, `total_tokens`, `prompt_tokens_details.cached_tokens`, `completion_tokens_details.reasoning_tokens`. These are the primary names `mapUsage` already reads. |
+| 3 | Does `completion_tokens` already include reasoning tokens? | probe `max_tokens=60`: if completion_tokens ≤ 60 while reasoning_tokens > 0, reasoning is included → keep `reasoningSeparate=false` in `savantCost` | Yes. With a cap of 60, `completion_tokens` was 60 and `reasoning_tokens` was 38–60, so reasoning tokens are included. Keep `reasoningSeparate=false`. |
+| 4 | `max_tokens` vs `max_completion_tokens` accepted | probe lines `max_tokens=60` / `max_completion_tokens=60` (accepted or HTTP error) | Both are accepted (`finish_reason=length`, 60 tokens). |
+| 5 | Tool calling on `subq-savant-1.4` (savant-low worker) | probe "tool calling (savant-low)" — runs the real OpenAICompatWorker loop with one trivial tool | Works. The real savant-low loop called the tool once with `{"n":42}`, then replied `done` in 2 turns. |
 | 6 | (M2) Cached tokens count toward the 5M TPM limit? | watch for 429s on back-to-back warm calls | TODO (M2) |
 | 7 | (M2) TTFT / duration of cold and warm ~2M-token call | `calls/NNN-*.json` ttftMs / durationMs | TODO (M2) |
 
