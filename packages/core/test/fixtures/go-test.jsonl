@@ -1,0 +1,22 @@
+{"Time":"2026-12-19T10:03:06.33873+05:30","Action":"start","Package":"calc"}
+{"Time":"2026-12-19T10:03:06.659143+05:30","Action":"run","Package":"calc","Test":"TestCalcAddPass"}
+{"Time":"2026-12-19T10:03:06.659313+05:30","Action":"output","Package":"calc","Test":"TestCalcAddPass","Output":"=== RUN   TestCalcAddPass\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659429+05:30","Action":"run","Package":"calc","Test":"TestCalcAddPass/zero"}
+{"Time":"2026-12-19T10:03:06.659436+05:30","Action":"output","Package":"calc","Test":"TestCalcAddPass/zero","Output":"=== RUN   TestCalcAddPass/zero\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659449+05:30","Action":"output","Package":"calc","Test":"TestCalcAddPass/zero","Output":"--- PASS: TestCalcAddPass/zero (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659463+05:30","Action":"pass","Package":"calc","Test":"TestCalcAddPass/zero","Elapsed":0}
+{"Time":"2026-12-19T10:03:06.659474+05:30","Action":"output","Package":"calc","Test":"TestCalcAddPass","Output":"--- PASS: TestCalcAddPass (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659477+05:30","Action":"pass","Package":"calc","Test":"TestCalcAddPass","Elapsed":0}
+{"Time":"2026-12-19T10:03:06.659481+05:30","Action":"run","Package":"calc","Test":"TestCalcAddFail"}
+{"Time":"2026-12-19T10:03:06.659484+05:30","Action":"output","Package":"calc","Test":"TestCalcAddFail","Output":"=== RUN   TestCalcAddFail\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659489+05:30","Action":"output","Package":"calc","Test":"TestCalcAddFail","Output":"    calc_test.go:20: Add(2, 2) = 4, want 5\n","OutputType":"error"}
+{"Time":"2026-12-19T10:03:06.659493+05:30","Action":"output","Package":"calc","Test":"TestCalcAddFail","Output":"--- FAIL: TestCalcAddFail (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659497+05:30","Action":"fail","Package":"calc","Test":"TestCalcAddFail","Elapsed":0}
+{"Time":"2026-12-19T10:03:06.659499+05:30","Action":"run","Package":"calc","Test":"TestCalcDivPanic"}
+{"Time":"2026-12-19T10:03:06.659502+05:30","Action":"output","Package":"calc","Test":"TestCalcDivPanic","Output":"=== RUN   TestCalcDivPanic\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659506+05:30","Action":"output","Package":"calc","Test":"TestCalcDivPanic","Output":"    submigrate_guard_test.go:8: panic: submigrate: not implemented\n","OutputType":"error"}
+{"Time":"2026-12-19T10:03:06.659529+05:30","Action":"output","Package":"calc","Test":"TestCalcDivPanic","Output":"--- FAIL: TestCalcDivPanic (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.659534+05:30","Action":"fail","Package":"calc","Test":"TestCalcDivPanic","Elapsed":0}
+{"Time":"2026-12-19T10:03:06.659537+05:30","Action":"output","Package":"calc","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.660575+05:30","Action":"output","Package":"calc","Output":"FAIL\tcalc\t0.322s\n","OutputType":"frame"}
+{"Time":"2026-12-19T10:03:06.66062+05:30","Action":"fail","Package":"calc","Elapsed":0.322}

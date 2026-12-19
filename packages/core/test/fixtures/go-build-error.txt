@@ -1,0 +1,4 @@
+# calc [calc.test]
+./calc.go:4:37: undefined: undefinedThing
+FAIL	calc [build failed]
+FAIL

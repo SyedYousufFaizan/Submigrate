@@ -1,0 +1,9 @@
+error[E0425]: cannot find value `undefined_thing` in this scope
+ --> src/lib.rs:7:9
+  |
+7 |     a + undefined_thing
+  |         ^^^^^^^^^^^^^^^ not found in this scope
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `calc` (lib) due to 1 previous error
+error: could not compile `calc` (lib test) due to 1 previous error
