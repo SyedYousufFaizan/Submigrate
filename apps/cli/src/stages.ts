@@ -3,8 +3,8 @@ import { spawn } from "node:child_process";
 import type { Run } from "@submigrate/core/run";
 import { STAGES, type RunState, type StageName } from "@submigrate/schemas";
 
-/** Stages that exist so far (M2). lower/verify come later. */
-export const IMPLEMENTED: readonly StageName[] = ["pack", "lift", "red"];
+/** Stages that exist so far (M3). verify comes later. */
+export const IMPLEMENTED: readonly StageName[] = ["pack", "lift", "red", "lower"];
 
 export interface PlanOpts {
   from?: StageName;
@@ -15,7 +15,7 @@ export interface PlanOpts {
 /**
  * Ordered list of stages to run. Done stages are skipped unless `force`.
  * Once one stage has to run, every later stage in range runs too (its input changed).
- * Stages after red are not implemented yet, so the range stops at red.
+ * Stages after lower are not implemented yet, so the range stops at lower.
  */
 export function planStages(state: Pick<RunState, "stages">, o: PlanOpts = {}): StageName[] {
   const last = IMPLEMENTED.length - 1;
@@ -37,6 +37,8 @@ export interface StageRunOpts extends PlanOpts {
   yes?: boolean;
   /** Emit run_finished at the end (used by `run` and `resume`). Not emitted on a review pause. */
   finish?: boolean;
+  /** lower: parallel workers per wave (default from config). */
+  concurrency?: number;
   /** Where plain messages go. Default console.log. */
   log?: (line: string) => void;
 }
@@ -62,23 +64,31 @@ function openEditor(file: string): Promise<void> {
   });
 }
 
-async function runOne(run: Run, stage: StageName, o: StageRunOpts): Promise<void> {
+/** Runs one stage. "partial" means it finished but not everything passed (lower). */
+async function runOne(run: Run, stage: StageName, o: StageRunOpts): Promise<"green" | "partial"> {
   const fetchOpt = o.fetch ? { fetch: o.fetch } : {};
   switch (stage) {
     case "pack": {
       const { pack } = await import("@submigrate/core/packer/pack");
       await pack(run);
-      return;
+      return "green";
     }
     case "lift": {
       const { lift } = await import("@submigrate/core/pipeline/lift");
       await lift(run, { ...fetchOpt, ...(o.review ? { review: true } : {}) });
-      return;
+      return "green";
     }
     case "red": {
       const { red } = await import("@submigrate/core/pipeline/red");
       await red(run, fetchOpt);
-      return;
+      return "green";
+    }
+    case "lower": {
+      const { lower } = await import("@submigrate/core/pipeline/lower");
+      const res = await lower(run, { ...fetchOpt, ...(o.concurrency ? { concurrency: o.concurrency } : {}) });
+      const s = res.summary;
+      (o.log ?? console.log)("lower finished: " + s.passed + "/" + s.total + " tests passing" + (res.stoppedReason ? " (stopped early: " + res.stoppedReason + ")" : ""));
+      return res.status;
     }
     default:
       throw new Error(stage + " is not implemented yet");
@@ -89,8 +99,9 @@ export async function runStages(run: Run, o: StageRunOpts = {}): Promise<StageRu
   const log = o.log ?? ((l: string): void => console.log(l));
   const plan = planStages(run.state, o);
   const ran: StageName[] = [];
+  let partial = false;
 
-  const finish = async (status: "green" | "failed"): Promise<void> => {
+  const finish = async (status: "green" | "partial" | "failed"): Promise<void> => {
     if (!o.finish) return;
     await run.events.emit({ type: "run_finished", payload: { status, totals: structuredClone(run.state.totals) } });
   };
@@ -101,9 +112,7 @@ export async function runStages(run: Run, o: StageRunOpts = {}): Promise<StageRu
     return r;
   };
 
-  if ((o.to === "lower" || o.to === "verify") || (o.from === "lower" || o.from === "verify")) {
-    log("lower/verify not implemented yet");
-  }
+  if (o.to === "verify" || o.from === "verify") log("verify is not implemented yet");
 
   // Reset what is about to be redone (and, with --force, everything downstream) so the stage functions start clean.
   const firstIdx = plan[0] ? STAGES.indexOf(plan[0]) : STAGES.length;
@@ -135,7 +144,7 @@ export async function runStages(run: Run, o: StageRunOpts = {}): Promise<StageRu
       return failed(new Error("cannot run " + stage + ": " + prev + " has not finished (run: submigrate " + prev + " " + run.id + ")"), stage);
     }
     try {
-      await runOne(run, stage, o);
+      if ((await runOne(run, stage, o)) === "partial") partial = true;
     } catch (err) {
       return failed(err, stage);
     }
@@ -150,6 +159,6 @@ export async function runStages(run: Run, o: StageRunOpts = {}): Promise<StageRu
     }
   }
 
-  await finish("green");
-  return { status: "green", ran };
+  await finish(partial ? "partial" : "green");
+  return { status: partial ? "partial" : "green", ran };
 }

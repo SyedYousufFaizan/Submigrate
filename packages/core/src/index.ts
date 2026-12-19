@@ -26,6 +26,7 @@ export * from "./llm/prompts-lower";
 export * from "./providers/workers/tools";
 export * from "./pipeline/dag";
 export * from "./pipeline/lift";
+export * from "./pipeline/lower";
 export * from "./pipeline/oracle";
 export * from "./pipeline/red";
 export * from "./pipeline/savant-session";

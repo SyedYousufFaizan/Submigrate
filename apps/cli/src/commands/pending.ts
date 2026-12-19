@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 
 /** Commands from SPEC §15 that later milestones implement. Remove a name here when its real command file is registered. */
-const PENDING = ["lower", "verify", "ask", "chat", "export"];
+const PENDING = ["verify", "export"];
 
 export function register(program: Command): void {
   for (const name of PENDING) {
