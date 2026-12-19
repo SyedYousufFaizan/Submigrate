@@ -136,7 +136,7 @@ export function loadConfig(env: Env): Config {
     },
   };
   const secrets: Secrets = {
-    subqApiKey: str(env, "SUBQ_API_KEY"),
+    subqApiKey: str(env, "SUBQ_API_KEY") ?? str(env, "SUBQ_SAVANT_API_KEY"),
     anthropicApiKey: str(env, "ANTHROPIC_API_KEY"),
     openaiApiKey: str(env, "OPENAI_API_KEY"),
     geminiApiKey: str(env, "GEMINI_API_KEY"),
