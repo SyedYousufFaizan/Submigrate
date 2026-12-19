@@ -11,7 +11,7 @@ It is built CLI-first in TypeScript (Bun). The web Studio is a view over the sam
 | 0 PACK | Bundle tests, source, `git log -p` and target-language reference into one prompt prefix. The prefix is byte-identical between runs, so it caches. | ✅ working |
 | 1 LIFT | Savant reads everything once and writes a feature IR (modules, dependencies, behaviour contracts) plus test vectors | ✅ **ran for real** (numbers below) |
 | 2 RED | Stubs plus native tests in the target language. The project compiles with 0/N tests passing | ✅ **ran for real**: the Go project builds and 1/59 tests pass at the start |
-| 3 LOWER | Workers code each module wave by wave, ask Savant questions, fix their own build and test failures, escalate to Savant, and fall back to the best compiling version | ✅ **ran for real**: **59/59 tests pass** |
+| 3 LOWER | Workers code each module wave by wave, ask Savant questions, fix their own build and test failures, escalate to Savant, and fall back to the best compiling version. Then the original project's data-driven test fixtures run against the new code, and Savant fixes what fails. | ✅ **ran for real**: **59/59 unit tests, and all 911 original test cases** |
 | 4 VERIFY | Run source and target oracles on the same vectors and compare them | ⬜ not started |
 
 ## Real numbers so far (nothing faked)
@@ -42,6 +42,7 @@ Two packs run at the same time give the same cache key and the same SHA-256 hash
 - Each module was written by the `savant` worker: one warm Savant call that sees the whole archive plus the module's work order and returns the finished file. Calls were 99.5–100% cached at about $0.02 each, and took 11 s to 6 min.
 - Workers asked Savant questions mid-task, for example "does `subexpression()` take a children list?". Each answer was 100% cached at $0.02, in about a minute.
 - Running `lower` again skips every green module and finishes in about 1 s.
+- **Original test fixtures:** the 59 unit tests passed, but they are a small sample. Savant found the original's 17 data-driven fixture files (911 JMESPath cases) and wrote a Go runner for them. SubMigrate copied the files in and ran them: 900/901 passed at first. One warm Savant fix call ($0.02) fixed `functions.go`, so now **all 911 original cases pass**. An independent harness that calls `Search()` directly confirms 902/902 compliance cases and 9/9 legacy cases. Earlier versions had two real bugs that the unit tests missed: `type()` registered as taking 0 arguments, and `sort([])` returning `null`. The fixture phase found and fixed both.
 - Total Savant spend for the whole run, from pack to 59/59: **$0.98** over 20 calls. That includes calls wasted while we found that Savant writes files in several formats.
 
 **SubQ API check** (`submigrate ping --probe`): streaming usage works, cached and reasoning token fields are confirmed, and tool calling works. Details are in [`docs/API_NOTES.md`](docs/API_NOTES.md).
@@ -73,4 +74,4 @@ The Studio's `demo-run` is **sample data marked FIXTURE**, used to build the UI.
 
 ## Tests
 
-`bun run typecheck && bun test` gives 236 passing tests. They use real captured Go and Cargo output for the test parsers, and fake HTTP for the model clients.
+`bun run typecheck && bun test` gives 256 passing tests. They use real captured Go and Cargo output for the test parsers, and fake HTTP for the model clients.

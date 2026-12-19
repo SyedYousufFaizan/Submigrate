@@ -65,3 +65,13 @@ Estimates use bytes ÷ 3.6. The real `prompt_tokens` from the first Savant call 
 - **Workers:** a `savant-low` tool-loop turn (no archive, conversation resent each turn) took 1–5 min, so a module needed 15–30+ min. The `savant` worker (one warm call that returns the whole file) did most modules in 2–5 min at about $0.02.
 - **Savant's file formats vary.** Answers used `=== FILE: x ===` with and without the closing `===` on the footer, a `FILE: x` line followed by a code fence, or a bare code fence. One duplicate block elided code (`... (as above …)`). The parser now accepts all of these and ignores elided files.
 - **Result:** 59/59 tests passing. Savant spend for the whole run, from pack to green, is **$0.98** over 20 calls, including the calls wasted while these format issues were found. The `savant-low` workers of the first attempt cost another $0.02.
+
+### Original fixtures phase (same run, 16:28–16:36 IST)
+
+| Call | Effort | Cached | Total time | Cost | Result |
+|---|---|---|---|---|---|
+| fixtures (list the fixture files and write the Go runner test) | low | 98.6% | 121–136 s | $0.02 | 17 fixture files, one runner test that builds on the first try |
+| fixture-fix (failing cases plus all module files) | low | 98.6% | 64–74 s | $0.02 | fixed `functions.go`; first run 902 → 911/911, second run (stricter JSON comparison) 900 → 901/901 |
+
+- **The first runner compared values "the Python way"**, so a Go nil list counted as `[]`. The prompt now asks for a JSON round trip ("what a user sees"), and that caught `sort([])` returning `null`.
+- **The runner skips the 10 benchmark cases that also have a result** (Python runs those). An independent `Search()` harness passes all 911 unique cases. Python's own suite counts 920 because it walks `tests/legacy` twice.
